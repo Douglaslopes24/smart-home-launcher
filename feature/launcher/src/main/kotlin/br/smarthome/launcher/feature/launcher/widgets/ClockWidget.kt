@@ -102,10 +102,10 @@ private fun DigitalClock(spec: ClockSpec, now: ZonedDateTime, is24: Boolean) {
                         if (spec.showSeconds || amPm != null) {
                             Column(Modifier.weight(0.2f), verticalArrangement = Arrangement.spacedBy(h * 0.04f)) {
                                 if (amPm != null) {
-                                    AutoSizeText(amPm, Modifier.fillMaxWidth().height(h * 0.16f), base.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium), ws.muted, template = "PM")
+                                    AutoSizeText(amPm, Modifier.fillMaxWidth().height(h * 0.16f), base.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium), ws.muted, template = "PM", scale = ws.textScale)
                                 }
                                 if (spec.showSeconds) {
-                                    AutoSizeText("%02d".format(now.second), Modifier.fillMaxWidth().height(h * 0.30f), base, ws.accent, template = "88")
+                                    AutoSizeText("%02d".format(now.second), Modifier.fillMaxWidth().height(h * 0.30f), base, ws.accent, template = "88", scale = ws.textScale)
                                 }
                             }
                         }
@@ -127,7 +127,7 @@ private fun DateLine(now: ZonedDateTime, modifier: Modifier) {
     AutoSizeText(
         formatter.format(now).replaceFirstChar { it.titlecase(locale) },
         modifier, TextStyle(fontFamily = ws.fontFamily, textAlign = TextAlign.Center), ws.muted,
-        contentAlignment = Alignment.Center, maxFontSize = 64.sp,
+        contentAlignment = Alignment.Center, maxFontSize = 64.sp, scale = ws.textScale,
     )
 }
 

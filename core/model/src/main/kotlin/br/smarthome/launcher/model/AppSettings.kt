@@ -10,7 +10,23 @@ import kotlinx.serialization.Serializable
 data class AppSettings(
     val launcher: LauncherBehavior = LauncherBehavior(),
     val homeAssistant: HomeAssistantSettings = HomeAssistantSettings(),
+    val editor: EditorPrefs = EditorPrefs(),
 )
+
+/** Preferências do editor da tela inicial. */
+@Serializable
+data class EditorPrefs(
+    /** Encaixa posições e tamanhos numa grade (e a desenha durante a edição). */
+    val gridEnabled: Boolean = false,
+    /** Colunas da grade; as linhas são calculadas para formar células quadradas. */
+    val gridColumns: Int = 12,
+    /** Alinha às bordas e centros dos outros widgets e ao centro da tela. */
+    val snapToGuides: Boolean = true,
+) {
+    companion object {
+        val GRID_OPTIONS = listOf(6, 8, 12, 16, 24)
+    }
+}
 
 /** Servidor Home Assistant. O token fica no cofre (Android Keystore), não aqui. */
 @Serializable

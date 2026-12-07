@@ -16,16 +16,20 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -56,13 +61,29 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.launcherBackground
 import br.smarthome.launcher.feature.launcher.drawer.AppDrawer
+import br.smarthome.launcher.feature.launcher.editor.EditableCanvas
+import br.smarthome.launcher.feature.launcher.editor.EditorActions
+import br.smarthome.launcher.feature.launcher.editor.EditorChrome
+import br.smarthome.launcher.feature.launcher.editor.EditorChromeState
+import br.smarthome.launcher.feature.launcher.editor.EditorMessage
+import br.smarthome.launcher.feature.launcher.editor.EditorPanel
+import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.PageCanvas
+import br.smarthome.launcher.feature.launcher.widgets.orientationOf
+import br.smarthome.launcher.model.EditorPrefs
+import br.smarthome.launcher.model.ScreenOrientation
+import br.smarthome.launcher.model.WidgetKind
+import br.smarthome.launcher.model.WidgetSpec
+import br.smarthome.launcher.model.WidgetStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -70,93 +91,249 @@ import kotlinx.coroutines.launch
  * Tela inicial. Gestos:
  * - deslizar para cima: gaveta de apps;
  * - deslizar para os lados: páginas;
- * - toque longo: menu da tela inicial.
+ * - toque longo: menu da tela inicial (apps, editar, configurações).
+ *
+ * No modo de edição os gestos acima ficam desligados: a página atual vira um canvas editável
+ * e a navegação entre páginas passa a ser pelos botões do editor.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    editor: EditorViewModel,
     homePressed: Flow<Unit>,
     onOpenSettings: () -> Unit,
     onOpenHomeAssistantSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val draft by editor.draft.collectAsStateWithLifecycle()
+    val editing by editor.editing.collectAsStateWithLifecycle()
+    val selectedId by editor.selectedId.collectAsStateWithLifecycle()
+    val history by editor.history.collectAsStateWithLifecycle()
+    val prefs by editor.prefs.collectAsStateWithLifecycle()
     val ui = state
     if (ui == null) {
         Box(Modifier.fillMaxSize().launcherBackground(LauncherTheme.colors))
         return
     }
-    val pages = ui.profile.pages
+    // Durante a edição (e até a gravação terminar) a tela mostra o rascunho.
+    val pages = (draft?.activeProfile ?: ui.profile).pages
     val pagerState = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf(EditorPanel.NONE) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    var message by remember { mutableStateOf<EditorMessage?>(null) }
+    var pendingPage by remember { mutableStateOf<Int?>(null) }
+
+    fun closeEditor() {
+        panel = EditorPanel.NONE
+        preview = false
+        message = null
+        editor.exit()
+    }
 
     LaunchedEffect(homePressed) {
         homePressed.collect {
+            if (editor.editing.value) {
+                closeEditor()
+                return@collect
+            }
             // Botão Home com o launcher já aberto: fecha o que estiver por cima e volta à 1ª página.
             if (!drawerOpen && !menuOpen) scope.launch { pagerState.animateScrollToPage(0) }
             drawerOpen = false
             menuOpen = false
         }
     }
+    // Saiu do app no meio da edição: grava já, sem esperar o salvamento automático.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.flush() }
     BackHandler(enabled = drawerOpen || menuOpen) {
         drawerOpen = false
         menuOpen = false
     }
+    BackHandler(enabled = editing) {
+        when {
+            panel != EditorPanel.NONE -> panel = EditorPanel.NONE
+            preview -> preview = false
+            selectedId != null -> editor.select(null)
+            else -> closeEditor()
+        }
+    }
+    // Navegação pedida pelo editor (nova página, página movida): espera a página existir no pager.
+    LaunchedEffect(pendingPage, pages.size) {
+        val target = pendingPage ?: return@LaunchedEffect
+        if (target in pages.indices) {
+            pagerState.animateScrollToPage(target)
+            pendingPage = null
+        }
+    }
+    LaunchedEffect(pagerState.currentPage) { if (editor.editing.value) editor.select(null) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(4_000)
+            message = null
+        }
+    }
+
+    val currentPage = pages.getOrNull(pagerState.currentPage)
+    val selected = currentPage?.widgets?.firstOrNull { it.id == selectedId }
 
     val environment = remember(viewModel) { HomeWidgetEnvironment(viewModel) { onOpenHomeAssistantSettings() } }
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
         val c = LauncherTheme.colors
         val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .launcherBackground(c)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
-                .pointerInput(Unit) {
-                    var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = { if (total < -swipeThreshold) drawerOpen = true },
-                    ) { change, dy ->
-                        total += dy
-                        change.consume()
-                    }
-                },
+                .then(
+                    if (editing) Modifier else Modifier
+                        .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
+                        .pointerInput(Unit) {
+                            var total = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { total = 0f },
+                                onDragEnd = { if (total < -swipeThreshold) drawerOpen = true },
+                            ) { change, dy ->
+                                total += dy
+                                change.consume()
+                            }
+                        },
+                ),
         ) {
-            val insets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.safeDrawing
+            val orientation = orientationOf(maxWidth, maxHeight)
+            // A página ignora o teclado (senão os widgets se reorganizariam ao digitar no editor);
+            // as barras do editor sobem com ele.
+            val canvasInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
+            val chromeInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.safeDrawing
             HorizontalPager(
                 state = pagerState,
                 key = { pages.getOrNull(it)?.id ?: it },
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(insets),
+                userScrollEnabled = !editing,
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(canvasInsets),
             ) { index ->
-                pages.getOrNull(index)?.let { PageCanvas(it) }
+                val page = pages.getOrNull(index) ?: return@HorizontalPager
+                if (editing && !preview && index == pagerState.currentPage) {
+                    EditableCanvas(
+                        page = page,
+                        selectedId = selectedId,
+                        prefs = prefs,
+                        onSelect = editor::select,
+                        onCommitFrame = { widgetId, o, frame -> editor.setFrame(page.id, widgetId, o, frame) },
+                        onOpenConfig = { editor.select(it); panel = EditorPanel.CONFIGURE },
+                    )
+                } else {
+                    PageCanvas(page)
+                }
             }
 
-            Column(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (ui.behavior.showPageIndicator && pages.size > 1) {
-                    PageDots(pages.size, pagerState.currentPage)
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (ui.behavior.showAppDrawerHandle) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClickLabel = "Abrir apps") { drawerOpen = true }
-                            .padding(horizontal = 22.dp, vertical = 6.dp),
-                    ) {
-                        Icon(Icons.Filled.KeyboardArrowUp, "Abrir apps", tint = c.textMuted.copy(alpha = 0.8f))
+            if (!editing) {
+                Column(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (ui.behavior.showPageIndicator && pages.size > 1) {
+                        PageDots(pages.size, pagerState.currentPage)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    if (ui.behavior.showAppDrawerHandle) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClickLabel = "Abrir apps") { drawerOpen = true }
+                                .padding(horizontal = 22.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, "Abrir apps", tint = c.textMuted.copy(alpha = 0.8f))
+                        }
                     }
                 }
+            }
+
+            if (editing && currentPage != null) {
+                val actions = object : EditorActions {
+                    private val pageId = currentPage.id
+                    override fun done() = closeEditor()
+                    override fun undo() = editor.undo()
+                    override fun redo() = editor.redo()
+                    override fun setPreview(enabled: Boolean) {
+                        preview = enabled
+                        if (enabled) panel = EditorPanel.NONE
+                    }
+                    override fun goToPage(index: Int) {
+                        pendingPage = index.coerceIn(0, pages.lastIndex)
+                    }
+                    override fun openPanel(panel: EditorPanel) = setPanel(panel)
+                    override fun closePanel() = setPanel(EditorPanel.NONE)
+                    override fun deselect() = editor.select(null)
+                    override fun duplicate() { selected?.let { editor.duplicate(pageId, it.id) } }
+                    override fun toggleHidden() { selected?.let { editor.setHidden(pageId, it.id, !it.hidden) } }
+                    override fun bringToFront() { selected?.let { editor.bringToFront(pageId, it.id) } }
+                    override fun sendToBack() { selected?.let { editor.sendToBack(pageId, it.id) } }
+                    override fun delete() {
+                        selected?.let {
+                            editor.delete(pageId, it.id)
+                            message = EditorMessage("Widget excluído", undoable = true)
+                        }
+                    }
+                    override fun addWidget(kind: WidgetKind) {
+                        editor.addWidget(pageId, kind)
+                        setPanel(EditorPanel.NONE)
+                    }
+                    override fun updateSpec(spec: WidgetSpec, key: String) { selected?.let { editor.setSpec(pageId, it.id, spec, key) } }
+                    override fun updateStyle(style: WidgetStyle, key: String) { selected?.let { editor.setStyle(pageId, it.id, style, key) } }
+                    override fun resetStyle() { selected?.let { editor.resetStyle(pageId, it.id) } }
+                    override fun addPage() {
+                        pendingPage = editor.addPage(pagerState.currentPage)
+                    }
+                    override fun renamePage(pageId: String, name: String) = editor.renamePage(pageId, name)
+                    override fun movePage(pageId: String, delta: Int) {
+                        val from = pages.indexOfFirst { it.id == pageId }
+                        editor.movePage(pageId, delta)
+                        // A página atual acompanha o movimento.
+                        if (from == pagerState.currentPage) pendingPage = (from + delta).coerceIn(0, pages.lastIndex)
+                    }
+                    override fun removePage(pageId: String) {
+                        editor.removePage(pageId)
+                        message = EditorMessage("Página excluída", undoable = true)
+                    }
+                    override fun copyFrames(pageId: String, from: ScreenOrientation) {
+                        editor.copyFrames(pageId, from)
+                        message = EditorMessage(
+                            if (from == ScreenOrientation.PORTRAIT) "Posições copiadas para paisagem" else "Posições copiadas para retrato",
+                            undoable = true,
+                        )
+                    }
+                    override fun updatePrefs(prefs: EditorPrefs) = editor.updatePrefs(prefs)
+                    override fun messageUndo() {
+                        editor.undo()
+                        message = null
+                    }
+                    private fun setPanel(p: EditorPanel) {
+                        panel = p
+                    }
+                }
+                EditorChrome(
+                    state = EditorChromeState(
+                        pages = pages,
+                        pageIndex = pagerState.currentPage,
+                        orientation = orientation,
+                        selected = selected,
+                        history = history,
+                        prefs = prefs,
+                        panel = panel,
+                        preview = preview,
+                        message = message,
+                    ),
+                    actions = actions,
+                    modifier = Modifier.windowInsetsPadding(chromeInsets),
+                )
             }
 
             AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
                 HomeMenu(
                     onDismiss = { menuOpen = false },
                     onApps = { menuOpen = false; drawerOpen = true },
+                    onEdit = { menuOpen = false; editor.enter() },
                     onSettings = { menuOpen = false; onOpenSettings() },
                 )
             }
@@ -196,7 +373,7 @@ private fun PageDots(count: Int, current: Int) {
 }
 
 @Composable
-private fun HomeMenu(onDismiss: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit) {
+private fun HomeMenu(onDismiss: () -> Unit, onApps: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit) {
     val c = LauncherTheme.colors
     Box(
         Modifier
@@ -210,6 +387,7 @@ private fun HomeMenu(onDismiss: () -> Unit, onApps: () -> Unit, onSettings: () -
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Tela inicial", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(8.dp))
                     MenuItem(Icons.Filled.Apps, "Todos os apps", onApps)
+                    MenuItem(Icons.Filled.Dashboard, "Editar tela inicial", onEdit)
                     MenuItem(Icons.Filled.Settings, "Configurações", onSettings)
                 }
             }

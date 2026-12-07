@@ -31,6 +31,7 @@ import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.resolveColors
 import br.smarthome.launcher.feature.launcher.HomeScreen
 import br.smarthome.launcher.feature.launcher.HomeViewModel
+import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
 import br.smarthome.launcher.feature.settings.SettingsRoute
 import br.smarthome.launcher.feature.settings.SettingsSection
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
@@ -48,6 +49,9 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
         initializer {
             HomeViewModel(container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps, container.homeAssistant)
         }
+    })
+    val editorViewModel: EditorViewModel = viewModel(factory = viewModelFactory {
+        initializer { EditorViewModel(container.layoutRepository, container.settingsRepository, container.appScope) }
     })
     val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(container.layoutRepository, container.settingsRepository) }
@@ -71,7 +75,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     LauncherTheme(theme) {
         Box(Modifier.fillMaxSize()) {
             HomeScreen(
-                homeViewModel, homePressed,
+                homeViewModel, editorViewModel, homePressed,
                 onOpenSettings = { settingsSection = null; screen = Screen.SETTINGS },
                 onOpenHomeAssistantSettings = { settingsSection = SettingsSection.HOME_ASSISTANT; screen = Screen.SETTINGS },
             )

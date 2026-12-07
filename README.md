@@ -23,6 +23,9 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Data**, **estado da rede e da conexão com o HA** e rótulos de texto.
 - **Temas:** grafite, preto absoluto (OLED), claro e personalizado; cor de destaque, fonte,
   opacidade e arredondamento dos cartões.
+- **Editor visual da tela:** arraste, redimensione, alinhe (guias e grade), configure, duplique,
+  oculte, exclua e reordene widgets; adicione, renomeie e reordene páginas; desfazer/refazer e
+  salvamento automático.
 - **Páginas** com deslize lateral; layout separado para retrato e paisagem.
 - **Tela cheia**, **tela sempre ligada** e **orientação fixa** para painéis de parede.
 
@@ -37,13 +40,26 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 O token precisa ser de um usuário administrador para listar áreas e dispositivos; sem isso a
 conexão funciona, mas as entidades aparecem sem área.
 
+## Editar a tela
+
+Toque longo na tela → **Editar tela inicial**.
+
+- **Tocar** num widget seleciona; **arrastar** move; as **alças** redimensionam; **dois toques**
+  abrem a configuração.
+- Barra inferior: **Widget** (adicionar), **Páginas** (criar, renomear, reordenar, excluir) e
+  **Grade** (encaixe e guias). Com um widget selecionado: configurar, duplicar, ocultar,
+  frente/trás e excluir.
+- Topo: **desfazer**, **refazer**, **visualizar** (esconde as ferramentas) e **Concluir**.
+- Tudo é salvo sozinho. Retrato e paisagem têm disposições próprias; em **Páginas** dá para
+  copiar uma para a outra.
+
 ## Gestos
 
 | Gesto | Ação |
 |---|---|
 | Deslizar para cima | Gaveta de apps |
 | Deslizar para os lados | Trocar de página |
-| Toque longo na tela | Menu da tela inicial (apps, configurações) |
+| Toque longo na tela | Menu da tela inicial (apps, editar, configurações) |
 | Botão Início | Fecha o que estiver aberto e volta à primeira página |
 
 ## Instalar

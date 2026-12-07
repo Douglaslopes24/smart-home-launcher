@@ -50,3 +50,40 @@ fun Page.sendToBack(widgetId: String): Page {
 
 fun LayoutDocument.findPage(pageId: String): Page? =
     profiles.asSequence().flatMap { it.pages }.firstOrNull { it.id == pageId }
+
+fun Page.setFrame(widgetId: String, orientation: ScreenOrientation, frame: Frame): Page =
+    updateWidget(widgetId) { it.withFrame(orientation, frame) }
+
+fun Page.setHidden(widgetId: String, hidden: Boolean): Page =
+    updateWidget(widgetId) { it.copy(hidden = hidden) }
+
+/** Copia as posições de [from] para a outra orientação (ponto de partida para ajustar). */
+fun Page.copyFrames(from: ScreenOrientation): Page = copy(
+    widgets = widgets.map {
+        if (from == ScreenOrientation.PORTRAIT) it.copy(landscape = it.portrait) else it.copy(portrait = it.landscape)
+    },
+)
+
+fun Profile.addPage(page: Page, index: Int = pages.size): Profile =
+    copy(pages = pages.toMutableList().apply { add(index.coerceIn(0, size), page) })
+
+/** A última página nunca é removida: a tela inicial sempre tem onde desenhar. */
+fun Profile.removePage(pageId: String): Profile =
+    if (pages.size <= 1) this else copy(pages = pages.filterNot { it.id == pageId })
+
+fun Profile.renamePage(pageId: String, name: String): Profile =
+    updatePage(pageId) { it.copy(name = name) }
+
+/** Move a página [delta] posições (negativo = para a esquerda), limitado às pontas. */
+fun Profile.movePage(pageId: String, delta: Int): Profile {
+    val from = pages.indexOfFirst { it.id == pageId }
+    if (from < 0) return this
+    val to = (from + delta).coerceIn(0, pages.lastIndex)
+    if (to == from) return this
+    val list = pages.toMutableList()
+    list.add(to, list.removeAt(from))
+    return copy(pages = list)
+}
+
+fun Profile.findWidget(widgetId: String): Pair<Page, Widget>? =
+    pages.firstNotNullOfOrNull { page -> page.widgets.firstOrNull { it.id == widgetId }?.let { page to it } }

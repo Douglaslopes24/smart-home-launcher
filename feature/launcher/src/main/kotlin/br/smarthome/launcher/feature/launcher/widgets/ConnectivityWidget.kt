@@ -117,8 +117,8 @@ fun StatusLine(data: StatusLineData, modifier: Modifier = Modifier) {
         Icon(data.icon, null, tint = ws.text, modifier = Modifier.fillMaxHeight(0.55f).squareByHeight())
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            AutoSizeText(data.title, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 40.sp)
-            AutoSizeText(data.detail, Modifier.fillMaxWidth().weight(0.85f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 30.sp)
+            AutoSizeText(data.title, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 40.sp, scale = ws.textScale)
+            AutoSizeText(data.detail, Modifier.fillMaxWidth().weight(0.85f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 30.sp, scale = ws.textScale)
         }
         StatusDot(data.color, pulsing = data.pulsing, size = 8.dp)
     }

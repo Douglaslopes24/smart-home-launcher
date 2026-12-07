@@ -58,6 +58,22 @@ Regras de dependência:
 - Toda edição passa por funções puras (`LayoutOps.kt`), o que simplifica desfazer, testar e
   salvar automaticamente.
 
+### Editor (etapa 3)
+
+- O editor trabalha num **rascunho em memória** (`EditorViewModel`): a tela reflete cada ajuste
+  na hora — inclusive durante o arraste de um controle deslizante — sem escrever em disco a cada
+  pixel. O rascunho é gravado ~0,6 s depois da última mudança, ao tocar em Concluir, ao apertar
+  Início e quando o app vai para segundo plano. A gravação roda no escopo do processo e sempre
+  grava o estado mais recente, mesmo se duas gravações terminarem fora de ordem.
+- **Desfazer/refazer** (`UndoHistory`) guarda cópias do documento (pequeno e imutável). Ajustes
+  seguidos no mesmo controle viram um único passo.
+- **Encaixe** (`Snapping`): guias nas bordas e centros dos outros widgets e no centro/bordas da
+  tela, com prioridade sobre a grade; grade opcional de 6 a 24 colunas com células quadradas.
+  O limite de atração é de 10 dp convertidos para frações da tela.
+- Durante um gesto, a posição vive só no canvas; ao soltar, vira **um** passo de desfazer.
+- No editor os widgets são desenhados exatamente como na tela inicial (mesmo código), com uma
+  camada por cima que recebe os toques — a pré-visualização é fiel.
+
 ### Persistência
 
 - `files/datastore/layout.json` e `files/datastore/settings.json`.

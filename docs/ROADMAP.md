@@ -33,10 +33,15 @@ na interface — nada de botões sem ação).
 - [x] Indicador de conexão (verde/azul/amarelo/vermelho) no widget de conectividade; toque para
       reconectar ou abrir a configuração
 
-## Etapa 3 — Editor visual
-- [ ] Modo de edição: arrastar, redimensionar, grade opcional, guias de alinhamento
-- [ ] Configurar, duplicar, ocultar, excluir, trazer para frente
-- [ ] Adicionar widgets e páginas; desfazer; salvamento automático
+## Etapa 3 — Editor visual ✅
+- [x] Modo de edição pelo menu da tela inicial; pré-visualização fiel (mesmo desenho da tela real)
+- [x] Arrastar, redimensionar por 8 alças, grade opcional (6–24 colunas) e guias de alinhamento
+- [x] Configurar (conteúdo e aparência de cada tipo, com prévia ao vivo), duplicar, ocultar/mostrar,
+      excluir, trazer para frente/enviar para trás
+- [x] Adicionar widgets (catálogo) e páginas; renomear, reordenar, excluir páginas
+- [x] Copiar a disposição de retrato para paisagem (e vice-versa)
+- [x] Desfazer/refazer, aviso com "Desfazer" ao excluir, salvamento automático
+- [x] Modo "visualizar" sem as ferramentas; painéis lateral (paisagem) ou inferior/superior (retrato)
 
 ## Etapa 4 — Widgets de dispositivos
 - [ ] Sensor (temperatura, umidade, qualquer sensor), clima/previsão
