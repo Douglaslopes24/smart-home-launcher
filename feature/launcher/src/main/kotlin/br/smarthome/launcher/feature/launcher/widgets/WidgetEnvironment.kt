@@ -4,9 +4,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.ha.EntityState
+import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Tudo o que um widget pode ler ou acionar fora de si. Os widgets não conhecem repositórios
@@ -21,8 +23,23 @@ interface WidgetEnvironment {
     /** Estado de uma entidade; emite só quando ela muda (não a cada mudança da casa toda). */
     fun entity(entityId: String): Flow<EntityState?>
 
+    /** Todas as entidades conhecidas (para escolher entidades no editor). */
+    val entities: StateFlow<Map<String, EntityState>>
+
+    /** Entidades marcadas na tela de descoberta; aparecem primeiro nas listas. */
+    val selectedEntities: StateFlow<Set<String>>
+
     fun reconnectHomeAssistant()
     fun openHomeAssistantSettings()
+
+    /** Aciona um serviço do Home Assistant. Falhas são mostradas ao usuário pela tela. */
+    fun callService(domain: String, service: String, entityId: String, data: JsonObject = JsonObject(emptyMap()))
+
+    /** Previsão do tempo; [type] = "daily", "hourly" ou "twice_daily". */
+    fun forecast(entityId: String, type: String): Flow<List<Forecast>>
+
+    /** Abre os controles completos de uma entidade (brilho e cor, modos do ar, teclado do alarme…). */
+    fun openControls(entityId: String)
 }
 
 val LocalWidgetEnvironment = staticCompositionLocalOf<WidgetEnvironment> { error("WidgetEnvironment ausente") }

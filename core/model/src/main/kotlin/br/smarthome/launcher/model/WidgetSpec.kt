@@ -62,3 +62,120 @@ data class TextSpec(
 ) : WidgetSpec
 
 enum class TextAlignment(val label: String) { START("Esquerda"), CENTER("Centro"), END("Direita") }
+
+// --------------------------------------------------------------------- widgets do Home Assistant
+
+/** Widget ligado a uma entidade do Home Assistant. */
+@Serializable
+sealed interface EntityWidgetSpec : WidgetSpec {
+    val entityId: String
+
+    /** Nome exibido; null = o nome da entidade no Home Assistant. */
+    val title: String?
+
+    override val entityIds: List<String> get() = listOf(entityId)
+
+    fun withEntity(entityId: String): EntityWidgetSpec
+    fun withTitle(title: String?): EntityWidgetSpec
+}
+
+/** Qualquer sensor (temperatura, umidade, energia…) ou sensor binário (porta, movimento…). */
+@Serializable
+@SerialName("sensor")
+data class SensorSpec(
+    override val entityId: String,
+    override val title: String? = null,
+    val showIcon: Boolean = true,
+    /** Casas decimais; null = automático. */
+    val decimals: Int? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+enum class ForecastMode(val label: String) { NONE("Sem previsão"), DAILY("Por dia"), HOURLY("Por hora") }
+
+@Serializable
+@SerialName("weather")
+data class WeatherSpec(
+    override val entityId: String,
+    override val title: String? = null,
+    val forecast: ForecastMode = ForecastMode.DAILY,
+    val forecastCount: Int = 5,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+@Serializable
+@SerialName("light")
+data class LightSpec(
+    override val entityId: String,
+    override val title: String? = null,
+    val showBrightness: Boolean = true,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+@Serializable
+@SerialName("climate")
+data class ClimateSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+/** Liga/desliga: interruptores, tomadas, ventiladores, automações, auxiliares booleanos. */
+@Serializable
+@SerialName("toggle")
+data class ToggleSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+/** Um toque executa: cenas, scripts e botões. */
+@Serializable
+@SerialName("action")
+data class ActionSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+@Serializable
+@SerialName("cover")
+data class CoverSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+@Serializable
+@SerialName("media")
+data class MediaSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}
+
+@Serializable
+@SerialName("alarm")
+data class AlarmSpec(
+    override val entityId: String,
+    override val title: String? = null,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}

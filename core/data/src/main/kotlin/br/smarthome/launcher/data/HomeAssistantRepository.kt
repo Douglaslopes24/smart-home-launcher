@@ -1,6 +1,8 @@
 package br.smarthome.launcher.data
 
 import br.smarthome.launcher.ha.EntityState
+import br.smarthome.launcher.ha.Forecast
+import br.smarthome.launcher.ha.Forecasts
 import br.smarthome.launcher.ha.HaClientConfig
 import br.smarthome.launcher.ha.HaConnection
 import br.smarthome.launcher.ha.HaConnectionState
@@ -10,13 +12,16 @@ import br.smarthome.launcher.ha.HaRegistry
 import br.smarthome.launcher.ha.HaSubscription
 import br.smarthome.launcher.ha.HaUrl
 import br.smarthome.launcher.model.HomeAssistantSettings
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -27,8 +32,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 /**
  * Ponte entre as configurações do usuário e a conexão com o Home Assistant:
@@ -133,6 +139,21 @@ class HomeAssistantRepository(
     fun subscribe(payload: JsonObject, onEvent: (JsonObject) -> Unit): HaSubscription = connection.subscribe(payload, onEvent)
 
     fun events(eventType: String): Flow<JsonObject> = connection.events(eventType)
+
+    /**
+     * Previsão do tempo (`weather/subscribe_forecast`, HA 2023.9+). A assinatura é refeita
+     * sozinha a cada reconexão. Em versões antigas, cai para o atributo `forecast` da entidade.
+     */
+    fun forecast(entityId: String, type: String): Flow<List<Forecast>> = callbackFlow {
+        val sub = connection.subscribe(
+            buildJsonObject {
+                put("type", "weather/subscribe_forecast")
+                put("entity_id", entityId)
+                put("forecast_type", type)
+            },
+        ) { event -> trySend(Forecasts.parse(event)) }
+        awaitClose { sub.close() }
+    }
 
     /** Token atual, para requisições HTTP autenticadas (imagens de câmera, etc.). */
     fun currentToken(): String? = token.value

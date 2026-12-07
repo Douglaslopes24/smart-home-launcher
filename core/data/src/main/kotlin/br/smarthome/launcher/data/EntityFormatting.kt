@@ -27,6 +27,23 @@ object EntityFormatting {
         "auto" to "Automático", "dry" to "Desumidificar", "fan_only" to "Ventilar",
     )
 
+    val hvacActions = mapOf(
+        "off" to "Desligado", "heating" to "Aquecendo", "cooling" to "Resfriando", "drying" to "Desumidificando",
+        "idle" to "Em espera", "fan" to "Ventilando", "preheating" to "Pré-aquecendo", "defrosting" to "Degelando",
+    )
+
+    private val climateOptions = mapOf(
+        "auto" to "Automático", "low" to "Baixo", "medium" to "Médio", "middle" to "Médio", "high" to "Alto",
+        "focus" to "Foco", "diffuse" to "Difuso", "quiet" to "Silencioso", "silent" to "Silencioso", "turbo" to "Turbo",
+        "on" to "Ligado", "off" to "Desligado", "both" to "Ambos", "vertical" to "Vertical", "horizontal" to "Horizontal",
+        "none" to "Nenhum", "eco" to "Econômico", "away" to "Ausente", "boost" to "Turbo", "comfort" to "Conforto",
+        "home" to "Em casa", "sleep" to "Dormir", "activity" to "Atividade",
+    )
+
+    /** Modos de ventilador, oscilação e predefinições: traduz os comuns, mantém os do fabricante. */
+    fun climateOption(value: String): String =
+        climateOptions[value.lowercase(Locale.ROOT)] ?: value.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.getDefault()) }
+
     val weatherConditions = mapOf(
         "clear-night" to "Céu limpo", "cloudy" to "Nublado", "exceptional" to "Excepcional", "fog" to "Neblina",
         "hail" to "Granizo", "lightning" to "Tempestade", "lightning-rainy" to "Tempestade com chuva", "partlycloudy" to "Parcialmente nublado",
@@ -57,6 +74,12 @@ object EntityFormatting {
         val number = entity.state.toDoubleOrNull()
         if (number != null) return number(number, entity.unit)
         return entity.state.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    }
+
+    /** Valor de sensor com casas decimais escolhidas pelo usuário (null = automático). */
+    fun sensor(entity: EntityState, decimals: Int?): String {
+        val number = entity.state.toDoubleOrNull() ?: return state(entity)
+        return number(number, entity.unit, decimals)
     }
 
     fun number(value: Double, unit: String?, precision: Int? = null): String {

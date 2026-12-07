@@ -13,13 +13,15 @@ import br.smarthome.launcher.feature.launcher.widgets.LocalTimeSource
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.TimeSource
 import br.smarthome.launcher.feature.launcher.widgets.WidgetEnvironment
-import br.smarthome.launcher.model.ThemeSettings
 import br.smarthome.launcher.ha.EntityState
+import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
+import br.smarthome.launcher.model.ThemeSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.JsonObject
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -30,13 +32,19 @@ val FixedTime = TimeSource { ZonedDateTime.of(2026, 12, 7, 21, 42, 30, 0, ZoneId
 open class TestEnvironment(
     network: NetworkStatus = NetworkStatus(Transport.WIFI, internet = true, signalLevel = 4),
     haState: HaConnectionState = HaConnectionState.Connected("http://192.168.0.10:8123", "2026.12.0"),
-    private val entities: Map<String, EntityState> = emptyMap(),
+    private val entityMap: Map<String, EntityState> = emptyMap(),
+    private val forecasts: Map<String, List<Forecast>> = emptyMap(),
 ) : WidgetEnvironment {
     override val network: StateFlow<NetworkStatus> = MutableStateFlow(network)
     override val haState: StateFlow<HaConnectionState> = MutableStateFlow(haState)
-    override fun entity(entityId: String): Flow<EntityState?> = flowOf(entities[entityId])
+    override fun entity(entityId: String): Flow<EntityState?> = flowOf(entityMap[entityId])
     override fun reconnectHomeAssistant() {}
     override fun openHomeAssistantSettings() {}
+    override val entities: StateFlow<Map<String, EntityState>> = MutableStateFlow(entityMap)
+    override val selectedEntities: StateFlow<Set<String>> = MutableStateFlow(emptySet())
+    override fun callService(domain: String, service: String, entityId: String, data: JsonObject) {}
+    override fun forecast(entityId: String, type: String): Flow<List<Forecast>> = flowOf(forecasts[entityId].orEmpty())
+    override fun openControls(entityId: String) {}
 }
 
 @Composable

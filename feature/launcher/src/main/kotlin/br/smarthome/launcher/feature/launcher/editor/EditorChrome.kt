@@ -104,7 +104,8 @@ internal interface EditorActions {
     fun bringToFront()
     fun sendToBack()
     fun delete()
-    fun addWidget(kind: WidgetKind)
+    /** [entityId] é obrigatório para os tipos do Home Assistant ([WidgetKind.needsEntity]). */
+    fun addWidget(kind: WidgetKind, entityId: String?)
     fun updateSpec(spec: WidgetSpec, key: String)
     fun updateStyle(style: WidgetStyle, key: String)
     fun resetStyle()

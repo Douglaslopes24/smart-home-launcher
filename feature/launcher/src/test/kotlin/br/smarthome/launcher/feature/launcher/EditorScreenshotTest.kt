@@ -10,14 +10,20 @@ import br.smarthome.launcher.feature.launcher.editor.EditorChromeState
 import br.smarthome.launcher.feature.launcher.editor.EditorHistory
 import br.smarthome.launcher.feature.launcher.editor.EditorMessage
 import br.smarthome.launcher.feature.launcher.editor.EditorPanel
+import br.smarthome.launcher.feature.launcher.widgets.WidgetEnvironment
+import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.model.DefaultLayouts
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.Page
 import br.smarthome.launcher.model.ScreenOrientation
+import br.smarthome.launcher.model.WidgetCatalog
 import br.smarthome.launcher.model.WidgetKind
+import br.smarthome.launcher.model.addWidget
 import br.smarthome.launcher.model.WidgetSpec
 import br.smarthome.launcher.model.WidgetStyle
 import com.android.resources.ScreenOrientation as DeviceOrientation
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +56,7 @@ class EditorScreenshotTest {
         override fun bringToFront() {}
         override fun sendToBack() {}
         override fun delete() {}
-        override fun addWidget(kind: WidgetKind) {}
+        override fun addWidget(kind: WidgetKind, entityId: String?) {}
         override fun updateSpec(spec: WidgetSpec, key: String) {}
         override fun updateStyle(style: WidgetStyle, key: String) {}
         override fun resetStyle() {}
@@ -71,9 +77,10 @@ class EditorScreenshotTest {
         orientation: ScreenOrientation = ScreenOrientation.PORTRAIT,
         prefs: EditorPrefs = EditorPrefs(),
         message: EditorMessage? = null,
+        env: WidgetEnvironment = TestEnvironment(),
     ) {
         val selected = selectedIndex?.let { page.widgets[it] }
-        ScreenshotFrame {
+        ScreenshotFrame(env = env) {
             EditableCanvas(page, selected?.id, prefs, onSelect = {}, onCommitFrame = { _, _, _ -> }, onOpenConfig = {})
             EditorChrome(
                 EditorChromeState(
@@ -100,6 +107,17 @@ class EditorScreenshotTest {
     @Test
     fun painelDeConfiguracaoDoRelogio() {
         paparazzi.snapshot { Editor(home, selectedIndex = 0, panel = EditorPanel.CONFIGURE) }
+    }
+
+    @Test
+    fun painelDeConfiguracaoDaLuz() {
+        val light = WidgetCatalog.create(WidgetKind.LIGHT, "luz", home, entityId = "light.sala")
+        val page = home.addWidget(light)
+        val attributes = """{"friendly_name":"Luz da sala","brightness":180,"supported_color_modes":["brightness"]}"""
+        val env = TestEnvironment(
+            entityMap = mapOf("light.sala" to EntityState("light.sala", "on", Json.parseToJsonElement(attributes).jsonObject, 0.0, 0.0)),
+        )
+        paparazzi.snapshot { Editor(page, selectedIndex = page.widgets.lastIndex, panel = EditorPanel.CONFIGURE, env = env) }
     }
 
     @Test

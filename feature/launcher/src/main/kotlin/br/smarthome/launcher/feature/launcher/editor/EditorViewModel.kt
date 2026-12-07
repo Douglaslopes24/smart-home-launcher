@@ -174,9 +174,10 @@ class EditorViewModel(
     fun resetStyle(pageId: String, widgetId: String) =
         editWidget(pageId, widgetId, null) { it.copy(style = WidgetCatalog.defaultStyle(WidgetCatalog.kindOf(it.spec))) }
 
-    fun addWidget(pageId: String, kind: WidgetKind) {
+    fun addWidget(pageId: String, kind: WidgetKind, entityId: String? = null) {
+        if (kind.needsEntity && entityId.isNullOrBlank()) return
         val page = _draft.value?.activeProfile?.pages?.firstOrNull { it.id == pageId } ?: return
-        val widget = WidgetCatalog.create(kind, DefaultLayouts.newId(), page)
+        val widget = WidgetCatalog.create(kind, DefaultLayouts.newId(), page, entityId)
         editPage(pageId) { it.addWidget(widget) }
         _selectedId.value = widget.id
     }

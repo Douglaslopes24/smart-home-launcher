@@ -131,6 +131,25 @@ Regras de dependência:
 - Código: `core:homeassistant` (cliente puro JVM, testado contra um servidor falso com
   MockWebServer) e `core:data/HomeAssistantRepository` (rede, token, configurações).
 
+### Widgets de dispositivos (etapa 4)
+
+- **Capacidades vêm do próprio aparelho.** `core:homeassistant/HaDevices.kt` lê
+  `supported_color_modes` (luzes) e os bits de `supported_features` (clima, cortina, mídia, alarme,
+  tempo) e monta os dados de cada serviço. É JVM puro e testado; a interface só mostra o que o
+  aparelho aceita — nada de controle que o HA recusaria.
+- **Contrato único.** Os widgets só conhecem `WidgetEnvironment` (estado de uma entidade,
+  `callService`, previsão, abrir controles). `HomeWidgetEnvironment` liga isso ao `HomeViewModel`;
+  os testes usam um ambiente fixo. O mesmo desenho serve à tela, ao editor e às capturas.
+- **Toque no cartão inteiro.** O conteúdo registra as ações em `WidgetTapTarget` e o contêiner
+  recebe o gesto, então a área de toque é o cartão todo (com retorno tátil no toque longo).
+- **Um comando por gesto.** Controles deslizantes só enviam ao soltar; os botões ± do ar agrupam
+  toques seguidos (0,8 s) num único `set_temperature`. O valor escolhido fica na tela até o HA
+  confirmar (ou volta ao real se ele não confirmar), sem "pular" de volta durante o envio.
+- **Erros visíveis.** Falha em `call_service` (sem conexão, serviço recusado) vira um aviso curto
+  na tela inicial, com o nome do aparelho.
+- **Previsão do tempo** via `weather/subscribe_forecast` (HA 2023.9+), assinatura persistente; em
+  versões anteriores, o atributo `forecast`.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |

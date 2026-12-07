@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.launcherBackground
+import br.smarthome.launcher.feature.launcher.controls.EntityControlsSheet
 import br.smarthome.launcher.feature.launcher.drawer.AppDrawer
 import br.smarthome.launcher.feature.launcher.editor.EditableCanvas
 import br.smarthome.launcher.feature.launcher.editor.EditorActions
@@ -125,6 +126,8 @@ fun HomeScreen(
     var preview by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<EditorMessage?>(null) }
     var pendingPage by remember { mutableStateOf<Int?>(null) }
+    var controlsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
 
     fun closeEditor() {
         panel = EditorPanel.NONE
@@ -140,16 +143,26 @@ fun HomeScreen(
                 return@collect
             }
             // Botão Home com o launcher já aberto: fecha o que estiver por cima e volta à 1ª página.
-            if (!drawerOpen && !menuOpen) scope.launch { pagerState.animateScrollToPage(0) }
+            if (!drawerOpen && !menuOpen && controlsFor == null) scope.launch { pagerState.animateScrollToPage(0) }
             drawerOpen = false
             menuOpen = false
+            controlsFor = null
         }
     }
     // Saiu do app no meio da edição: grava já, sem esperar o salvamento automático.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.flush() }
-    BackHandler(enabled = drawerOpen || menuOpen) {
+    BackHandler(enabled = drawerOpen || menuOpen || controlsFor != null) {
         drawerOpen = false
         menuOpen = false
+        controlsFor = null
+    }
+    // Falhas ao acionar dispositivos aparecem num aviso curto.
+    LaunchedEffect(viewModel) { viewModel.messages.collect { toast = it } }
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(4_500)
+            toast = null
+        }
     }
     BackHandler(enabled = editing) {
         when {
@@ -178,7 +191,9 @@ fun HomeScreen(
     val currentPage = pages.getOrNull(pagerState.currentPage)
     val selected = currentPage?.widgets?.firstOrNull { it.id == selectedId }
 
-    val environment = remember(viewModel) { HomeWidgetEnvironment(viewModel) { onOpenHomeAssistantSettings() } }
+    val environment = remember(viewModel) {
+        HomeWidgetEnvironment(viewModel, openHaSettings = { onOpenHomeAssistantSettings() }, showControls = { controlsFor = it })
+    }
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
         val c = LauncherTheme.colors
         val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
@@ -275,8 +290,8 @@ fun HomeScreen(
                             message = EditorMessage("Widget excluído", undoable = true)
                         }
                     }
-                    override fun addWidget(kind: WidgetKind) {
-                        editor.addWidget(pageId, kind)
+                    override fun addWidget(kind: WidgetKind, entityId: String?) {
+                        editor.addWidget(pageId, kind, entityId)
                         setPanel(EditorPanel.NONE)
                     }
                     override fun updateSpec(spec: WidgetSpec, key: String) { selected?.let { editor.setSpec(pageId, it.id, spec, key) } }
@@ -329,11 +344,32 @@ fun HomeScreen(
                 )
             }
 
+            if (!editing) {
+                toast?.let { text ->
+                    GlassSurface(
+                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 64.dp)
+                            .widthIn(max = 520.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        backgroundAlpha = 0.95f,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                    ) {
+                        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                    }
+                }
+            }
+
+            AnimatedVisibility(controlsFor != null && !editing, enter = fadeIn(), exit = fadeOut()) {
+                // Mantém o último id durante a animação de saída.
+                var lastId by remember { mutableStateOf("") }
+                controlsFor?.let { lastId = it }
+                if (lastId.isNotEmpty()) EntityControlsSheet(lastId, onDismiss = { controlsFor = null })
+            }
+
             AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
                 HomeMenu(
                     onDismiss = { menuOpen = false },
                     onApps = { menuOpen = false; drawerOpen = true },
-                    onEdit = { menuOpen = false; editor.enter() },
+                    onEdit = { menuOpen = false; controlsFor = null; editor.enter() },
                     onSettings = { menuOpen = false; onOpenSettings() },
                 )
             }

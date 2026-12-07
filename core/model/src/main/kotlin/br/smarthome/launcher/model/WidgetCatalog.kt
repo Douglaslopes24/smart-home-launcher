@@ -1,11 +1,26 @@
 package br.smarthome.launcher.model
 
-/** Tipos que o usuário pode adicionar pelo editor. Só entram aqui widgets que funcionam. */
-enum class WidgetKind(val label: String, val description: String) {
+/**
+ * Tipos que o usuário pode adicionar pelo editor. Só entram aqui widgets que funcionam.
+ * [domains] não vazio = widget do Home Assistant, criado a partir de uma entidade desses domínios.
+ */
+enum class WidgetKind(val label: String, val description: String, val domains: Set<String> = emptySet()) {
     CLOCK("Relógio", "Digital ou analógico, 12/24 h, segundos e data"),
     DATE("Data", "Dia da semana, dia e mês"),
     CONNECTIVITY("Conexão", "Rede do aparelho e conexão com o Home Assistant"),
     TEXT("Texto", "Rótulo livre para organizar a tela"),
+    SENSOR("Sensor", "Temperatura, umidade, energia, portas, movimento…", setOf("sensor", "binary_sensor")),
+    WEATHER("Tempo", "Condição atual e previsão", setOf("weather")),
+    LIGHT("Luz", "Liga, desliga, brilho e cor", setOf("light")),
+    CLIMATE("Climatização", "Ar-condicionado e aquecedores", setOf("climate")),
+    TOGGLE("Interruptor", "Tomadas, ventiladores, automações e afins", setOf("switch", "input_boolean", "fan", "automation", "humidifier", "siren")),
+    ACTION("Cena ou script", "Um toque para executar", setOf("scene", "script", "button", "input_button")),
+    COVER("Cortina ou portão", "Abrir, fechar, parar e posição", setOf("cover")),
+    MEDIA("Mídia", "TV, som e streaming", setOf("media_player")),
+    ALARM("Alarme", "Armar e desarmar, com código", setOf("alarm_control_panel")),
+    ;
+
+    val needsEntity: Boolean get() = domains.isNotEmpty()
 }
 
 object WidgetCatalog {
@@ -15,19 +30,41 @@ object WidgetCatalog {
         is DateSpec -> WidgetKind.DATE
         is ConnectivitySpec -> WidgetKind.CONNECTIVITY
         is TextSpec -> WidgetKind.TEXT
+        is SensorSpec -> WidgetKind.SENSOR
+        is WeatherSpec -> WidgetKind.WEATHER
+        is LightSpec -> WidgetKind.LIGHT
+        is ClimateSpec -> WidgetKind.CLIMATE
+        is ToggleSpec -> WidgetKind.TOGGLE
+        is ActionSpec -> WidgetKind.ACTION
+        is CoverSpec -> WidgetKind.COVER
+        is MediaSpec -> WidgetKind.MEDIA
+        is AlarmSpec -> WidgetKind.ALARM
     }
 
-    fun defaultSpec(kind: WidgetKind): WidgetSpec = when (kind) {
+    /** Tipo de widget mais adequado para uma entidade, pelo domínio. */
+    fun kindForDomain(domain: String): WidgetKind? = WidgetKind.entries.firstOrNull { domain in it.domains }
+
+    /** [entityId] é obrigatório para os tipos do Home Assistant. */
+    fun defaultSpec(kind: WidgetKind, entityId: String = ""): WidgetSpec = when (kind) {
         WidgetKind.CLOCK -> ClockSpec()
         WidgetKind.DATE -> DateSpec()
         WidgetKind.CONNECTIVITY -> ConnectivitySpec()
         WidgetKind.TEXT -> TextSpec()
+        WidgetKind.SENSOR -> SensorSpec(entityId)
+        WidgetKind.WEATHER -> WeatherSpec(entityId)
+        WidgetKind.LIGHT -> LightSpec(entityId)
+        WidgetKind.CLIMATE -> ClimateSpec(entityId)
+        WidgetKind.TOGGLE -> ToggleSpec(entityId)
+        WidgetKind.ACTION -> ActionSpec(entityId)
+        WidgetKind.COVER -> CoverSpec(entityId)
+        WidgetKind.MEDIA -> MediaSpec(entityId)
+        WidgetKind.ALARM -> AlarmSpec(entityId)
     }
 
     /** Relógio, data e texto ficam melhores soltos sobre o fundo; cartões de estado, em vidro. */
     fun defaultStyle(kind: WidgetKind): WidgetStyle = when (kind) {
         WidgetKind.CLOCK, WidgetKind.DATE, WidgetKind.TEXT -> WidgetStyle(showBackground = false)
-        WidgetKind.CONNECTIVITY -> WidgetStyle()
+        else -> WidgetStyle()
     }
 
     /** Tamanho inicial (largura, altura) em frações da tela. */
@@ -38,6 +75,12 @@ object WidgetCatalog {
             WidgetKind.DATE -> if (portrait) 0.80f to 0.07f else 0.45f to 0.12f
             WidgetKind.CONNECTIVITY -> if (portrait) 0.88f to 0.12f else 0.38f to 0.22f
             WidgetKind.TEXT -> if (portrait) 0.60f to 0.06f else 0.32f to 0.10f
+            WidgetKind.SENSOR, WidgetKind.LIGHT, WidgetKind.TOGGLE, WidgetKind.ACTION, WidgetKind.ALARM ->
+                if (portrait) 0.42f to 0.12f else 0.22f to 0.22f
+            WidgetKind.COVER -> if (portrait) 0.42f to 0.14f else 0.22f to 0.26f
+            WidgetKind.CLIMATE -> if (portrait) 0.88f to 0.16f else 0.36f to 0.30f
+            WidgetKind.MEDIA -> if (portrait) 0.88f to 0.14f else 0.40f to 0.26f
+            WidgetKind.WEATHER -> if (portrait) 0.88f to 0.20f else 0.40f to 0.36f
         }
     }
 
@@ -45,7 +88,8 @@ object WidgetCatalog {
      * Novo widget centralizado na página. Se já houver um exatamente no mesmo lugar (dois
      * "adicionar" seguidos), desloca em escada para o novo não ficar escondido sob o anterior.
      */
-    fun create(kind: WidgetKind, id: String, page: Page): Widget {
+    fun create(kind: WidgetKind, id: String, page: Page, entityId: String? = null): Widget {
+        require(!kind.needsEntity || !entityId.isNullOrBlank()) { "$kind precisa de uma entidade" }
         fun place(orientation: ScreenOrientation): Frame {
             val (w, h) = defaultSize(kind, orientation)
             var frame = Frame((1f - w) / 2f, (1f - h) / 2f, w, h)
@@ -61,7 +105,7 @@ object WidgetCatalog {
             id = id,
             portrait = place(ScreenOrientation.PORTRAIT),
             landscape = place(ScreenOrientation.LANDSCAPE),
-            spec = defaultSpec(kind),
+            spec = defaultSpec(kind, entityId.orEmpty()),
             style = defaultStyle(kind),
         )
     }

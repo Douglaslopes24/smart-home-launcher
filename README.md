@@ -20,6 +20,9 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Home Assistant com integração própria** (WebSocket): estados em tempo real, reconexão
   automática, endereço local/remoto conforme a rede, token cifrado no Keystore, teste de conexão
   e descoberta de entidades por tipo e área.
+- **Widgets do Home Assistant:** sensores, tempo com previsão, luzes (brilho, temperatura de cor
+  e cor), ar-condicionado, interruptores, cenas e scripts, cortinas, mídia e alarme. Cada controle
+  segue o que o aparelho realmente suporta.
 - **Data**, **estado da rede e da conexão com o HA** e rótulos de texto.
 - **Temas:** grafite, preto absoluto (OLED), claro e personalizado; cor de destaque, fonte,
   opacidade e arredondamento dos cartões.
@@ -46,6 +49,8 @@ Toque longo na tela → **Editar tela inicial**.
 
 - **Tocar** num widget seleciona; **arrastar** move; as **alças** redimensionam; **dois toques**
   abrem a configuração.
+- **Widget → Home Assistant:** escolha o tipo e depois a entidade (com busca; as marcadas na
+  descoberta aparecem primeiro). Na configuração do widget dá para trocar a entidade e o nome exibido.
 - Barra inferior: **Widget** (adicionar), **Páginas** (criar, renomear, reordenar, excluir) e
   **Grade** (encaixe e guias). Com um widget selecionado: configurar, duplicar, ocultar,
   frente/trás e excluir.
@@ -60,6 +65,9 @@ Toque longo na tela → **Editar tela inicial**.
 | Deslizar para cima | Gaveta de apps |
 | Deslizar para os lados | Trocar de página |
 | Toque longo na tela | Menu da tela inicial (apps, editar, configurações) |
+| Toque em luz, interruptor, cena ou script | Aciona (liga/desliga, executa) |
+| Toque longo na luz (ou botão de ajuste) | Brilho, temperatura de cor e cor |
+| Toque em ar-condicionado, cortina, mídia ou alarme | Controles completos (modos, posição, volume, teclado…) |
 | Botão Início | Fecha o que estiver aberto e volta à primeira página |
 
 ## Instalar

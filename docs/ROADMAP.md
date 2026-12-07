@@ -43,11 +43,27 @@ na interface — nada de botões sem ação).
 - [x] Desfazer/refazer, aviso com "Desfazer" ao excluir, salvamento automático
 - [x] Modo "visualizar" sem as ferramentas; painéis lateral (paisagem) ou inferior/superior (retrato)
 
-## Etapa 4 — Widgets de dispositivos
-- [ ] Sensor (temperatura, umidade, qualquer sensor), clima/previsão
-- [ ] Iluminação (liga/desliga, brilho, RGB, temperatura de cor, grupos)
-- [ ] Climatização (temperatura, modos, ventilador, oscilação)
-- [ ] Interruptor, cena, script, automação, cortina, mídia, alarme
+## Etapa 4 — Widgets de dispositivos ✅
+- [x] Sensor: qualquer `sensor`/`binary_sensor`, com unidade, casas decimais e estados traduzidos
+      pela classe do dispositivo (porta aberta/fechada, movimento…)
+- [x] Tempo: condição, temperatura, umidade e previsão diária ou por hora (`weather/subscribe_forecast`,
+      com retorno ao atributo `forecast` de versões antigas do HA)
+- [x] Iluminação: toque liga/desliga, barra de brilho; controles completos (brilho, temperatura de cor,
+      matiz, saturação, atalhos de cor) só quando a lâmpada suporta (`supported_color_modes`).
+      Grupos de luz do HA são entidades `light` e funcionam igual
+- [x] Climatização: temperatura ambiente e desejada (± respeitando passo, mínimo e máximo), modos,
+      ventilador, oscilação e predefinições — conforme `supported_features`
+- [x] Interruptor (`switch`, `input_boolean`, `fan`, `automation`, `humidifier`, `siren`), ação
+      (cena, script, botão), cortina (abrir/parar/fechar, posição, inclinação), mídia (tocar/pausar,
+      faixas, volume, sem som, fonte, ligar/desligar) e alarme (armar nos modos suportados,
+      desarmar com teclado ou texto, conforme `code_format`)
+- [x] Toque no cartão inteiro; toque longo ou botão de ajuste abre os controles completos
+- [x] Editor: catálogo "Do aparelho" / "Home Assistant", escolha de entidade com busca (as marcadas
+      na descoberta primeiro), troca de entidade, nome exibido e opções por tipo
+- [x] Falhas ao acionar aparecem num aviso; o widget explica quando o HA não está configurado,
+      a conexão caiu ou a entidade não existe
+- [ ] Capa do que está tocando no widget de mídia — vem com a etapa de câmeras, que traz o
+      carregamento autenticado de imagens do HA
 
 ## Etapa 5 — Painéis
 - [ ] Painel deslizante superior (brilho, tema, papel de parede, conexão HA, rede, aparelho)

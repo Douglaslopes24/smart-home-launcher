@@ -6,12 +6,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
+import br.smarthome.launcher.model.ActionSpec
+import br.smarthome.launcher.model.AlarmSpec
+import br.smarthome.launcher.model.ClimateSpec
 import br.smarthome.launcher.model.ClockSpec
+import br.smarthome.launcher.model.CoverSpec
+import br.smarthome.launcher.model.LightSpec
+import br.smarthome.launcher.model.MediaSpec
+import br.smarthome.launcher.model.SensorSpec
+import br.smarthome.launcher.model.ToggleSpec
+import br.smarthome.launcher.model.WeatherSpec
 import br.smarthome.launcher.model.ConnectivitySpec
 import br.smarthome.launcher.model.DateSpec
 import br.smarthome.launcher.model.Frame
@@ -29,12 +40,24 @@ fun WidgetBody(spec: WidgetSpec) {
         is DateSpec -> DateWidget(spec)
         is ConnectivitySpec -> ConnectivityWidget(spec)
         is TextSpec -> TextWidget(spec)
+        is SensorSpec -> SensorWidget(spec)
+        is WeatherSpec -> WeatherWidget(spec)
+        is LightSpec -> LightWidget(spec)
+        is ClimateSpec -> ClimateWidget(spec)
+        is ToggleSpec -> ToggleWidget(spec)
+        is ActionSpec -> ActionWidget(spec)
+        is CoverSpec -> CoverWidget(spec)
+        is MediaSpec -> MediaWidget(spec)
+        is AlarmSpec -> AlarmWidget(spec)
     }
 }
 
 @Composable
 fun WidgetView(widget: Widget, modifier: Modifier = Modifier) {
-    WidgetContainer(widget.style, modifier) { WidgetBody(widget.spec) }
+    val tapTarget = remember { WidgetTapTarget() }
+    CompositionLocalProvider(LocalTapTarget provides tapTarget) {
+        WidgetContainer(widget.style, modifier.tapTarget(tapTarget)) { WidgetBody(widget.spec) }
+    }
 }
 
 fun Frame.toDpRect(canvasW: Dp, canvasH: Dp): Pair<DpOffset, DpSize> =

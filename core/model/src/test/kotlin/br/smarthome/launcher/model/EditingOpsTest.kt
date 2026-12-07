@@ -10,10 +10,12 @@ class EditingOpsTest {
 
     private fun page(vararg widgets: Widget) = Page("p", "Início", widgets.toList())
 
+    private fun entityFor(kind: WidgetKind) = if (kind.needsEntity) "${kind.domains.first()}.teste" else null
+
     @Test
     fun `novo widget entra centralizado e dentro da tela nas duas orientações`() {
         WidgetKind.entries.forEach { kind ->
-            val w = WidgetCatalog.create(kind, "id", page())
+            val w = WidgetCatalog.create(kind, "id", page(), entityFor(kind))
             listOf(w.portrait, w.landscape).forEach { f ->
                 assertTrue("$kind fora da tela: $f", f.x >= 0f && f.y >= 0f && f.right <= 1.0001f && f.bottom <= 1.0001f)
                 assertEquals(0.5f, f.centerX, 0.001f)
@@ -31,9 +33,28 @@ class EditingOpsTest {
     }
 
     @Test
-    fun `widget criado sobrevive ao JSON`() {
-        val p = page(WidgetCatalog.create(WidgetKind.CLOCK, "c", page()))
-        assertEquals(p, ModelJson.decodeFromString<Page>(ModelJson.encodeToString(p)))
+    fun `todos os tipos sobrevivem ao JSON com nome estável`() {
+        val p = page(*WidgetKind.entries.map { WidgetCatalog.create(it, it.name, page(), entityFor(it)) }.toTypedArray())
+        val json = ModelJson.encodeToString(p)
+        assertEquals(p, ModelJson.decodeFromString<Page>(json))
+        listOf("clock", "date", "connectivity", "text", "sensor", "weather", "light", "climate", "toggle", "action", "cover", "media", "alarm")
+            .forEach { assertTrue("faltou $it", json.contains("\"type\":\"$it\"")) }
+    }
+
+    @Test
+    fun `widget do Home Assistant aponta para a entidade e troca de entidade`() {
+        val w = WidgetCatalog.create(WidgetKind.LIGHT, "l", page(), "light.sala")
+        val spec = w.spec as EntityWidgetSpec
+        assertEquals(listOf("light.sala"), spec.entityIds)
+        assertEquals("light.quarto", spec.withEntity("light.quarto").entityId)
+        assertEquals("Teto", spec.withTitle("Teto").title)
+        assertEquals(WidgetKind.LIGHT, WidgetCatalog.kindForDomain("light"))
+        assertEquals(WidgetKind.SENSOR, WidgetCatalog.kindForDomain("binary_sensor"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `widget do Home Assistant sem entidade é recusado`() {
+        WidgetCatalog.create(WidgetKind.CLIMATE, "x", page())
     }
 
     @Test
