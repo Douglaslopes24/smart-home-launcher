@@ -251,6 +251,18 @@ Regras de dependência:
   noturno da regra troca o tema por preto absoluto. A tela escura cobre a tela inicial com preto
   (alertas por cima), e um toque ou um alerta acende por um tempo configurável.
 
+### Câmeras (etapa 10)
+
+- **MJPEG** (`MjpegReader`, JVM e testado; `CameraRepository.live`): lê o multipart do
+  `/api/camera_proxy_stream` com ou sem Content-Length, decodifica reduzido e limita a ~8 quadros
+  por segundo; reconecta com recuo até 15 s. É o modo dos widgets, do mosaico e dos alertas — o HA
+  gera MJPEG para qualquer câmera.
+- **HLS** (`camera/stream` pelo WebSocket): o HA devolve um endereço com token próprio; o
+  ExoPlayer toca numa `SurfaceView` (sem a biblioteca de interface do media3), mudo por padrão,
+  pausado fora da tela. Falhou ou não há stream → MJPEG, avisando na tela.
+- **WebRTC** ficou de fora de propósito: a biblioteca nativa custaria ~10 MB no APK.
+- Imagens e vídeo só correm com a central na tela (`repeatOnLifecycle(STARTED)`).
+
 ## Permissões
 
 | Permissão | Quando | Por quê |
@@ -280,8 +292,9 @@ e o nome da rede Wi-Fi (que exigiria localização) não é exibido.
 | activity-compose, lifecycle-viewmodel/runtime-compose | Activity, ViewModels, coleta segura de fluxos. |
 | datastore | Persistência atômica. |
 | kotlinx-serialization-json, kotlinx-coroutines | JSON e concorrência. |
+| androidx.exifinterface | Orientação das fotos de papel de parede (inclusive HEIF), com correções que o framework antigo não tem. |
 | okhttp | WebSocket e HTTP do Home Assistant. |
-| media3-exoplayer(-hls) | Câmeras HLS (etapa de câmeras). |
+| media3-exoplayer(-hls) | Vídeo HLS das câmeras em tela cheia (sem media3-ui). |
 | Paparazzi (só testes) | Capturas de tela renderizadas na JVM, verificadas no CI. |
 
 ## Limitações reais do Android (e o que fazemos)

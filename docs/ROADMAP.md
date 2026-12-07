@@ -62,8 +62,8 @@ na interface — nada de botões sem ação).
       na descoberta primeiro), troca de entidade, nome exibido e opções por tipo
 - [x] Falhas ao acionar aparecem num aviso; o widget explica quando o HA não está configurado,
       a conexão caiu ou a entidade não existe
-- [ ] Capa do que está tocando no widget de mídia — vem com a etapa de câmeras, que traz o
-      carregamento autenticado de imagens do HA
+- [ ] Capa do que está tocando no widget de mídia — o carregamento autenticado de imagens já
+      existe (etapa 7); falta ligá-lo ao widget de mídia
 
 ## Etapa 5 — Painéis ✅
 - [x] Painel rápido ao deslizar para baixo (ou pelo menu): conexão com o Home Assistant (verde,
@@ -103,7 +103,7 @@ na interface — nada de botões sem ação).
 - [x] Integração "Smart Home Launcher" para o Home Assistant (HACS): ações `send_alert` e
       `clear_alert` com validação, entidade de evento que funciona com qualquer usuário;
       testada num Home Assistant real (pytest-homeassistant-custom-component), também no CI
-- [ ] Vídeo ao vivo da câmera no alerta — vem com a etapa de câmeras (hoje: imagem a cada 2 s)
+- [x] Câmera ao vivo no alerta (entregue na etapa 10)
 
 ## Etapa 8 — Quiosque e segurança ✅
 - [x] PIN de 4 a 8 dígitos, guardado só como hash (PBKDF2) no cofre cifrado; espera crescente
@@ -130,8 +130,19 @@ na interface — nada de botões sem ação).
 - [x] Modelos prontos (noite, luz ambiente, madrugada escura, bateria fraca) e editor de regras
 - [x] Roda só com a central na tela (sensor de luz desligado fora dela)
 
-## Etapa 10 — Câmeras
-- [ ] MJPEG e HLS via Home Assistant, tela cheia, mosaico, abertura por alerta
+## Etapa 10 — Câmeras ✅
+- [x] Ao vivo em MJPEG pelo proxy do Home Assistant (qualquer câmera; as sem MJPEG próprio viram
+      imagens seguidas geradas pelo HA), com reconexão automática e só com a central na tela
+- [x] Tela cheia com vídeo HLS (ExoPlayer) quando a câmera tem stream; volta sozinha para MJPEG
+      se não houver ou falhar; som opcional; setas entre as câmeras do mosaico
+- [x] Widget de câmera (ao vivo ou imagem a cada N s, enquadramento, nome), redimensionável no editor
+- [x] Central de câmeras: "Todas" e mosaicos do usuário (câmeras em ordem, colunas automáticas ou fixas)
+- [x] Alertas: câmera ao vivo dentro do alerta; `open: camera.x` abre em tela cheia;
+      `open: panel:cameras` abre a central
+- [x] Atalho de câmera no painel lateral; seta pode abrir as câmeras
+- [ ] WebRTC — não incluído: exige uma biblioteca nativa de ~10 MB; HLS e MJPEG cobrem o uso
+      com a latência de alguns segundos (HLS) ou menos de 1 s (MJPEG)
+- [x] Vídeo ao vivo da câmera no alerta (pendência da etapa 7)
 
 ## Etapa 11 — Perfis e backup
 - [ ] Vários perfis, exportar/importar layouts, proteção contra retenção de imagem (OLED)

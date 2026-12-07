@@ -86,6 +86,7 @@ import br.smarthome.launcher.designsystem.LauncherColors
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.PillButton
 import br.smarthome.launcher.designsystem.PillStyle
+import br.smarthome.launcher.feature.launcher.camera.CameraImage
 import br.smarthome.launcher.model.ActiveAlert
 import br.smarthome.launcher.model.Alert
 import br.smarthome.launcher.model.AlertAction
@@ -356,16 +357,14 @@ private fun AlertMedia(alert: Alert, actions: AlertOverlayActions, modifier: Mod
     val picture by produceState<ImageBitmap?>(null, alert.image) {
         if (!inspection) value = alert.image?.let { actions.loadImage(it) }
     }
-    val cameraFrame by produceState<ImageBitmap?>(null, camera) {
-        if (camera == null || inspection) return@produceState
-        while (true) {
-            actions.loadImage("/api/camera_proxy/$camera")?.let { value = it }
-            delay(2_000)
-        }
-    }
-    val shown = cameraFrame ?: picture
     val c = LauncherTheme.colors
-    if (shown == null && camera == null && alert.image == null) return
+    if (camera != null) {
+        // Câmera ao vivo (MJPEG pelo Home Assistant).
+        CameraImage(camera, live = true, modifier = modifier.aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)), maxSide = 960)
+        return
+    }
+    val shown = picture
+    if (shown == null && alert.image == null) return
     Box(
         modifier.aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)).background(c.text.copy(alpha = 0.06f))
             .border(1.dp, c.cardBorder, RoundedCornerShape(18.dp)),
@@ -374,14 +373,7 @@ private fun AlertMedia(alert: Alert, actions: AlertOverlayActions, modifier: Mod
         if (shown != null) {
             Image(shown, alert.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            Text(if (camera != null) "Carregando câmera…" else "Carregando imagem…", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-        }
-        if (camera != null) {
-            Text(
-                "Câmera · atualiza a cada 2 s", style = MaterialTheme.typography.labelSmall, color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
+            Text("Carregando imagem…", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
     }
 }

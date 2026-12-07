@@ -37,7 +37,7 @@ class EditingOpsTest {
         val p = page(*WidgetKind.entries.map { WidgetCatalog.create(it, it.name, page(), entityFor(it)) }.toTypedArray())
         val json = ModelJson.encodeToString(p)
         assertEquals(p, ModelJson.decodeFromString<Page>(json))
-        listOf("clock", "date", "connectivity", "text", "sensor", "weather", "light", "climate", "toggle", "action", "cover", "media", "alarm")
+        listOf("clock", "date", "connectivity", "text", "sensor", "weather", "light", "climate", "toggle", "action", "cover", "media", "alarm", "camera")
             .forEach { assertTrue("faltou $it", json.contains("\"type\":\"$it\"")) }
     }
 

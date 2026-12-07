@@ -13,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
+import br.smarthome.launcher.feature.launcher.camera.CameraWidget
 import br.smarthome.launcher.model.ActionSpec
 import br.smarthome.launcher.model.AlarmSpec
+import br.smarthome.launcher.model.CameraSpec
 import br.smarthome.launcher.model.ClimateSpec
 import br.smarthome.launcher.model.ClockSpec
 import br.smarthome.launcher.model.ConnectivitySpec
@@ -50,6 +52,7 @@ fun WidgetBody(spec: WidgetSpec) {
         is CoverSpec -> CoverWidget(spec)
         is MediaSpec -> MediaWidget(spec)
         is AlarmSpec -> AlarmWidget(spec)
+        is CameraSpec -> CameraWidget(spec)
     }
 }
 

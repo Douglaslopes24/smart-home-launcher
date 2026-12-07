@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.data.Transport
 import br.smarthome.launcher.designsystem.LauncherTheme
@@ -20,6 +22,7 @@ import br.smarthome.launcher.model.ThemeSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.JsonObject
 import java.time.ZoneId
@@ -45,6 +48,9 @@ open class TestEnvironment(
     override fun callService(domain: String, service: String, entityId: String, data: JsonObject) {}
     override fun forecast(entityId: String, type: String): Flow<List<Forecast>> = flowOf(forecasts[entityId].orEmpty())
     override fun openControls(entityId: String) {}
+    override fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame> = emptyFlow()
+    override suspend fun cameraSnapshot(entityId: String): ImageBitmap? = null
+    override fun openCamera(entityId: String) {}
 }
 
 @Composable

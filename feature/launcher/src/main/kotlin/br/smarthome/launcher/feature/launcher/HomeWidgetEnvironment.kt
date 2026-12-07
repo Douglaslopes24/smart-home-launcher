@@ -1,5 +1,7 @@
 package br.smarthome.launcher.feature.launcher
 
+import androidx.compose.ui.graphics.ImageBitmap
+import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.feature.launcher.widgets.WidgetEnvironment
 import br.smarthome.launcher.ha.EntityState
@@ -14,6 +16,7 @@ internal class HomeWidgetEnvironment(
     private val viewModel: HomeViewModel,
     private val openHaSettings: () -> Unit,
     private val showControls: (String) -> Unit,
+    private val showCamera: (String) -> Unit,
 ) : WidgetEnvironment {
     override val network: StateFlow<NetworkStatus> get() = viewModel.network
     override val haState: StateFlow<HaConnectionState> get() = viewModel.haState
@@ -26,4 +29,7 @@ internal class HomeWidgetEnvironment(
         viewModel.callService(domain, service, entityId, data)
     override fun forecast(entityId: String, type: String): Flow<List<Forecast>> = viewModel.forecast(entityId, type)
     override fun openControls(entityId: String) = showControls(entityId)
+    override fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame> = viewModel.cameraFrames(entityId, maxSide)
+    override suspend fun cameraSnapshot(entityId: String): ImageBitmap? = viewModel.cameraSnapshot(entityId)
+    override fun openCamera(entityId: String) = showCamera(entityId)
 }

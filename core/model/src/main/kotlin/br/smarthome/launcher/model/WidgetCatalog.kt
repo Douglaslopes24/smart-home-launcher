@@ -18,6 +18,7 @@ enum class WidgetKind(val label: String, val description: String, val domains: S
     COVER("Cortina ou portão", "Abrir, fechar, parar e posição", setOf("cover")),
     MEDIA("Mídia", "TV, som e streaming", setOf("media_player")),
     ALARM("Alarme", "Armar e desarmar, com código", setOf("alarm_control_panel")),
+    CAMERA("Câmera", "Imagem ao vivo; toque para tela cheia", setOf("camera")),
     ;
 
     val needsEntity: Boolean get() = domains.isNotEmpty()
@@ -39,6 +40,7 @@ object WidgetCatalog {
         is CoverSpec -> WidgetKind.COVER
         is MediaSpec -> WidgetKind.MEDIA
         is AlarmSpec -> WidgetKind.ALARM
+        is CameraSpec -> WidgetKind.CAMERA
     }
 
     /** Tipo de widget mais adequado para uma entidade, pelo domínio. */
@@ -59,11 +61,14 @@ object WidgetCatalog {
         WidgetKind.COVER -> CoverSpec(entityId)
         WidgetKind.MEDIA -> MediaSpec(entityId)
         WidgetKind.ALARM -> AlarmSpec(entityId)
+        WidgetKind.CAMERA -> CameraSpec(entityId)
     }
 
     /** Relógio, data e texto ficam melhores soltos sobre o fundo; cartões de estado, em vidro. */
     fun defaultStyle(kind: WidgetKind): WidgetStyle = when (kind) {
         WidgetKind.CLOCK, WidgetKind.DATE, WidgetKind.TEXT -> WidgetStyle(showBackground = false)
+        // A imagem vai até a borda do cartão.
+        WidgetKind.CAMERA -> WidgetStyle(paddingDp = 0f)
         else -> WidgetStyle()
     }
 
@@ -81,6 +86,7 @@ object WidgetCatalog {
             WidgetKind.CLIMATE -> if (portrait) 0.88f to 0.16f else 0.36f to 0.30f
             WidgetKind.MEDIA -> if (portrait) 0.88f to 0.14f else 0.40f to 0.26f
             WidgetKind.WEATHER -> if (portrait) 0.88f to 0.20f else 0.40f to 0.36f
+            WidgetKind.CAMERA -> if (portrait) 0.88f to 0.22f else 0.40f to 0.40f
         }
     }
 

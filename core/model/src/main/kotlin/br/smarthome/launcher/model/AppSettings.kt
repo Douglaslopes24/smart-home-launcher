@@ -16,6 +16,7 @@ data class AppSettings(
     val alerts: AlertSettings = AlertSettings(),
     val security: SecuritySettings = SecuritySettings(),
     val brightness: SmartBrightnessSettings = SmartBrightnessSettings(),
+    val cameras: CameraSettings = CameraSettings(),
 )
 
 /** Preferências do editor da tela inicial. */

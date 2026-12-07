@@ -70,6 +70,8 @@ import br.smarthome.launcher.feature.launcher.widgets.rememberEntity
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.model.Accents
+import br.smarthome.launcher.model.CameraFit
+import br.smarthome.launcher.model.CameraSpec
 import br.smarthome.launcher.model.ClockSpec
 import br.smarthome.launcher.model.ClockStyle
 import br.smarthome.launcher.model.ConnectivitySpec
@@ -221,6 +223,14 @@ private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: Edi
                     subtitle = "A previsão só aparece se o widget tiver altura para ela",
                 )
             }
+        }
+        is CameraSpec -> {
+            SwitchRow("Ao vivo", spec.live, { actions.updateSpec(spec.copy(live = it), "live") }, subtitle = "Desligado, mostra uma imagem atualizada de tempos em tempos (mais leve)")
+            if (!spec.live) {
+                ChoiceRow("Atualizar a cada", listOf(5, 10, 30, 60), spec.refreshSeconds, { "$it s" }, { actions.updateSpec(spec.copy(refreshSeconds = it), "refresh") })
+            }
+            ChoiceRow("Enquadramento", CameraFit.entries, spec.fit, { it.label }, { actions.updateSpec(spec.copy(fit = it), "fit") })
+            SwitchRow("Mostrar o nome", spec.showName, { actions.updateSpec(spec.copy(showName = it), "showName") })
         }
         is LightSpec -> SwitchRow(
             "Barra de brilho", spec.showBrightness, { actions.updateSpec(spec.copy(showBrightness = it), "brightness") },

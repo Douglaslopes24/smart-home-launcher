@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +90,8 @@ import br.smarthome.launcher.designsystem.launcherBackground
 import br.smarthome.launcher.designsystem.rememberSecondsLeft
 import br.smarthome.launcher.feature.launcher.alerts.AlertOverlay
 import br.smarthome.launcher.feature.launcher.alerts.AlertOverlayActions
+import br.smarthome.launcher.feature.launcher.camera.CameraCenter
+import br.smarthome.launcher.feature.launcher.camera.CameraViewer
 import br.smarthome.launcher.feature.launcher.controls.EntityControlsSheet
 import br.smarthome.launcher.feature.launcher.drawer.AppDrawer
 import br.smarthome.launcher.feature.launcher.editor.EditableCanvas
@@ -113,6 +116,7 @@ import br.smarthome.launcher.feature.launcher.widgets.rememberNow
 import br.smarthome.launcher.model.Alert
 import br.smarthome.launcher.model.AlertAction
 import br.smarthome.launcher.model.AlertSettings
+import br.smarthome.launcher.model.CameraSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
@@ -170,6 +174,8 @@ fun HomeScreen(
     var pendingPage by remember { mutableStateOf<Int?>(null) }
     var controlsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
+    var cameraCenterOpen by rememberSaveable { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var pinRequest by remember { mutableStateOf<PinRequest?>(null) }
     val security by viewModel.securitySettings.collectAsStateWithLifecycle()
     val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
@@ -199,22 +205,26 @@ fun HomeScreen(
                 return@collect
             }
             // Botão Home com o launcher já aberto: fecha o que estiver por cima e volta à 1ª página.
-            val somethingOpen = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen
+            val somethingOpen = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen || cameraCenterOpen || viewer != null
             if (!somethingOpen) scope.launch { pagerState.animateScrollToPage(0) }
             drawerOpen = false
             menuOpen = false
             controlsFor = null
             quickOpen = false
             sideOpen = false
+            cameraCenterOpen = false
+            viewer = null
         }
     }
     // Saiu do app no meio da edição: grava já, sem esperar o salvamento automático.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.flush() }
     // Voltar fecha o que estiver por cima, um de cada vez (o mais alto primeiro).
-    BackHandler(enabled = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen) {
+    BackHandler(enabled = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen || cameraCenterOpen || viewer != null) {
         when {
+            viewer != null -> viewer = null
             controlsFor != null -> controlsFor = null
             menuOpen -> menuOpen = false
+            cameraCenterOpen && controlsFor == null -> cameraCenterOpen = false
             drawerOpen -> drawerOpen = false
             sideOpen -> sideOpen = false
             else -> quickOpen = false
@@ -251,6 +261,7 @@ fun HomeScreen(
             HandleAction.SHORTCUTS -> sideOpen = true
             HandleAction.QUICK_PANEL -> quickOpen = true
             HandleAction.APPS -> guarded(ProtectedAction.APPS) { drawerOpen = true }
+            HandleAction.CAMERAS -> cameraCenterOpen = true
             HandleAction.NONE -> Unit
         }
     }
@@ -308,7 +319,8 @@ fun HomeScreen(
             }
             t == "panel:quick" -> quickOpen = true
             t == "panel:shortcuts" -> sideOpen = true
-            t.startsWith("camera.") -> Unit // a câmera aparece no próprio alerta
+            t.startsWith("camera.") -> viewer = listOf(t) to 0
+            t == "panel:cameras" -> cameraCenterOpen = true
             '.' in t -> controlsFor = t.removePrefix("entity:")
         }
     }
@@ -326,6 +338,7 @@ fun HomeScreen(
             viewModel,
             openHaSettings = { guarded(ProtectedAction.SETTINGS) { onOpenHomeAssistantSettings() } },
             showControls = { controlsFor = it },
+            showCamera = { viewer = listOf(it) to 0 },
         )
     }
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
@@ -595,6 +608,7 @@ fun HomeScreen(
                         onEdit = { menuOpen = false; guarded(ProtectedAction.EDIT) { controlsFor = null; editor.enter() } },
                         onQuickPanel = { menuOpen = false; quickOpen = true },
                         onShortcuts = { menuOpen = false; sideOpen = true },
+    onCameras = { menuOpen = false; cameraCenterOpen = true },
                         onSettings = { menuOpen = false; guarded(ProtectedAction.SETTINGS) { onOpenSettings() } },
                         onLock = { menuOpen = false; viewModel.lockNow() },
                         onUnlock = { menuOpen = false; guarded(ProtectedAction.UNLOCK) { scope.launch { viewModel.unlock() } } },
@@ -628,6 +642,28 @@ fun HomeScreen(
                         override suspend fun loadImage(pathOrUrl: String) = viewModel.loadHaImage(pathOrUrl)
                     }
                 }
+                AnimatedVisibility(cameraCenterOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
+                    val cameraEntities by viewModel.cameraEntities.collectAsStateWithLifecycle()
+                    CameraCenter(
+                        cameras = cameraEntities,
+                        settings = appSettings?.cameras ?: CameraSettings(),
+                        onOpen = { ids, index -> viewer = ids to index },
+                        onUpdate = viewModel::updateCameras,
+                        onClose = { cameraCenterOpen = false },
+                        onCustomize = { proceed -> guarded(ProtectedAction.EDIT, proceed) },
+                    )
+                }
+
+                viewer?.let { (ids, index) ->
+                    val entities by viewModel.entities.collectAsStateWithLifecycle()
+                    CameraViewer(
+                        cameras = ids, startIndex = index,
+                        name = { id -> entities[id]?.friendlyName ?: id },
+                        hlsUrl = viewModel::cameraHls,
+                        onClose = { viewer = null },
+                    )
+                }
+
                 // Tela escura: preta por cima de tudo, menos dos alertas; um toque acende.
                 if (effectiveDisplay.dark && !editing && pinRequest == null) {
                     Box(
@@ -672,6 +708,7 @@ private fun HomeMenu(
     onEdit: () -> Unit,
     onQuickPanel: () -> Unit,
     onShortcuts: () -> Unit,
+    onCameras: () -> Unit,
     onSettings: () -> Unit,
     onLock: () -> Unit,
     onUnlock: () -> Unit,
@@ -693,6 +730,7 @@ private fun HomeMenu(
                     MenuItem(Icons.Filled.Dashboard, "Editar tela inicial", onEdit)
                     MenuItem(Icons.Filled.Tune, "Painel rápido", onQuickPanel)
                     MenuItem(Icons.Filled.Widgets, "Atalhos", onShortcuts)
+                    MenuItem(Icons.Filled.Videocam, "Câmeras", onCameras)
                     MenuItem(Icons.Filled.Settings, "Configurações", onSettings)
                     when {
                         locked -> {

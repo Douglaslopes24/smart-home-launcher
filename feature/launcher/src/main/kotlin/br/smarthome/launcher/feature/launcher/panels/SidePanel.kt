@@ -101,7 +101,7 @@ private enum class SideMode { VIEW, EDIT, PICK_ENTITY, PICK_APP }
 private val SHORTCUT_DOMAINS: Set<String> = WidgetKind.entries.flatMapTo(LinkedHashSet()) { it.domains }
 
 /** Tipos que ocupam a largura toda do painel (têm mais informação). */
-private val WIDE_KINDS = setOf(WidgetKind.WEATHER, WidgetKind.CLIMATE, WidgetKind.MEDIA)
+private val WIDE_KINDS = setOf(WidgetKind.WEATHER, WidgetKind.CLIMATE, WidgetKind.MEDIA, WidgetKind.CAMERA)
 
 /** O app de um atalho na lista atual de apps; null se foi desinstalado. */
 internal fun matchApp(apps: List<AppEntry>, shortcut: AppShortcut): AppEntry? =
@@ -276,6 +276,7 @@ private fun ShortcutGrid(
 
 private fun itemHeight(item: GridItem): Dp = when ((item as? EntityItem)?.kind) {
     WidgetKind.WEATHER -> 156.dp
+    WidgetKind.CAMERA -> 190.dp
     WidgetKind.CLIMATE -> 116.dp
     WidgetKind.MEDIA -> 92.dp
     else -> 124.dp

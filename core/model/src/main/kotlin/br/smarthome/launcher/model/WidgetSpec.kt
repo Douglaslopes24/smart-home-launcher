@@ -179,3 +179,20 @@ data class AlarmSpec(
     override fun withEntity(entityId: String) = copy(entityId = entityId)
     override fun withTitle(title: String?) = copy(title = title)
 }
+
+enum class CameraFit(val label: String) { CROP("Preencher"), FIT("Mostrar inteira") }
+
+/** Câmera do HA: ao vivo (MJPEG pelo proxy do HA) ou imagem atualizada a cada [refreshSeconds]. */
+@Serializable
+@SerialName("camera")
+data class CameraSpec(
+    override val entityId: String,
+    override val title: String? = null,
+    val live: Boolean = true,
+    val refreshSeconds: Int = 10,
+    val fit: CameraFit = CameraFit.CROP,
+    val showName: Boolean = true,
+) : EntityWidgetSpec {
+    override fun withEntity(entityId: String) = copy(entityId = entityId)
+    override fun withTitle(title: String?) = copy(title = title)
+}

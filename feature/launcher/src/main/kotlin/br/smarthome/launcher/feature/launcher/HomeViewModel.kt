@@ -10,6 +10,8 @@ import br.smarthome.launcher.data.AlertCenter
 import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.BatteryStatus
 import br.smarthome.launcher.data.BrightnessEngine
+import br.smarthome.launcher.data.CameraFrame
+import br.smarthome.launcher.data.CameraRepository
 import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
@@ -33,6 +35,7 @@ import br.smarthome.launcher.model.ActiveAlert
 import br.smarthome.launcher.model.Alert
 import br.smarthome.launcher.model.AlertAction
 import br.smarthome.launcher.model.AppSettings
+import br.smarthome.launcher.model.CameraSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EffectiveDisplay
 import br.smarthome.launcher.model.LauncherBehavior
@@ -76,6 +79,7 @@ class HomeViewModel(
     private val alertCenter: AlertCenter,
     private val security: SecurityRepository,
     private val brightness: BrightnessEngine,
+    private val cameras: CameraRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -174,6 +178,22 @@ class HomeViewModel(
     fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
 
     suspend fun loadWallpaper(name: String): ImageBitmap? = wallpapers.load(name)?.asImageBitmap()
+
+    // ------------------------------------------------------------ câmeras
+
+    fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame> = cameras.live(entityId, maxSide)
+
+    suspend fun cameraSnapshot(entityId: String): ImageBitmap? = cameras.snapshot(entityId)?.asImageBitmap()
+
+    suspend fun cameraHls(entityId: String): String? = cameras.hlsUrl(entityId)
+
+    /** Câmeras conhecidas do HA, em ordem alfabética do nome. */
+    val cameraEntities: StateFlow<List<EntityState>> = homeAssistant.entities
+        .map { all -> all.values.filter { it.domain == "camera" }.sortedBy { it.friendlyName.lowercase() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updateCameras(transform: (CameraSettings) -> CameraSettings) =
+        updateSettings { it.copy(cameras = transform(it.cameras)) }
 
     // ------------------------------------------------------------ bloqueio
 

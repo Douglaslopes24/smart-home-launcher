@@ -63,6 +63,7 @@ enum class HandleAction(val label: String) {
     SHORTCUTS("Abrir atalhos"),
     QUICK_PANEL("Abrir painel rápido"),
     APPS("Abrir apps"),
+    CAMERAS("Abrir câmeras"),
     NONE("Nada"),
 }
 

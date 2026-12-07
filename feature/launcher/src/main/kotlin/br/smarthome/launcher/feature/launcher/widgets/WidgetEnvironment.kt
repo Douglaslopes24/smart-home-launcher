@@ -2,6 +2,8 @@ package br.smarthome.launcher.feature.launcher.widgets
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
+import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
@@ -40,6 +42,15 @@ interface WidgetEnvironment {
 
     /** Abre os controles completos de uma entidade (brilho e cor, modos do ar, teclado do alarme…). */
     fun openControls(entityId: String)
+
+    /** Câmera ao vivo (MJPEG pelo HA), enquanto observada. */
+    fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame>
+
+    /** Imagem atual de uma câmera. */
+    suspend fun cameraSnapshot(entityId: String): ImageBitmap?
+
+    /** Abre a câmera em tela cheia. */
+    fun openCamera(entityId: String)
 }
 
 val LocalWidgetEnvironment = staticCompositionLocalOf<WidgetEnvironment> { error("WidgetEnvironment ausente") }

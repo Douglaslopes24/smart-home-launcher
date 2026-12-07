@@ -55,7 +55,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
             HomeViewModel(
                 container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps,
                 container.homeAssistant, container.deviceStatus, container.systemBrightness, container.wallpapers,
-                container.alertCenter, container.security, container.brightness,
+                container.alertCenter, container.security, container.brightness, container.cameras,
             )
         }
     })
