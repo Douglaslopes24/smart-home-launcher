@@ -130,10 +130,28 @@ class HaConnection(
     )
 
     suspend fun fetchRegistry(): HaRegistry {
-        val areas = (request("config/area_registry/list") as? JsonArray).orEmpty().mapNotNull { it.asObjectOrNull() }.map {
+        // Com a integração Smart Home Launcher (0.2.0+) vem tudo num comando só, também para o
+        // usuário próprio da central; sem ela, os comandos padrão do HA.
+        val viaIntegration = try {
+            request(INTEGRATION_REGISTRY) as? JsonObject
+        } catch (_: HaException.CommandFailed) {
+            null
+        }
+        if (viaIntegration != null) {
+            return parseRegistry(viaIntegration.array("areas"), viaIntegration.array("devices"), viaIntegration.array("entities"))
+        }
+        return parseRegistry(
+            request("config/area_registry/list") as? JsonArray,
+            request("config/device_registry/list") as? JsonArray,
+            request("config/entity_registry/list") as? JsonArray,
+        )
+    }
+
+    private fun parseRegistry(areaList: JsonArray?, deviceList: JsonArray?, entityList: JsonArray?): HaRegistry {
+        val areas = areaList.orEmpty().mapNotNull { it.asObjectOrNull() }.map {
             HaArea(it.string("area_id") ?: "", it.string("name") ?: "", it.string("icon"))
         }
-        val devices = (request("config/device_registry/list") as? JsonArray).orEmpty().mapNotNull { it.asObjectOrNull() }.map {
+        val devices = deviceList.orEmpty().mapNotNull { it.asObjectOrNull() }.map {
             HaDevice(
                 id = it.string("id") ?: "",
                 name = it.string("name_by_user") ?: it.string("name") ?: "",
@@ -142,7 +160,7 @@ class HaConnection(
                 model = it.string("model"),
             )
         }
-        val entities = (request("config/entity_registry/list") as? JsonArray).orEmpty().mapNotNull { it.asObjectOrNull() }.map {
+        val entities = entityList.orEmpty().mapNotNull { it.asObjectOrNull() }.map {
             HaEntityEntry(
                 entityId = it.string("entity_id") ?: "",
                 name = it.string("name"),
@@ -181,8 +199,12 @@ class HaConnection(
         }
     }
 
-    fun events(eventType: String): Flow<JsonObject> = callbackFlow {
-        val sub = subscribe(buildJsonObject { put("type", "subscribe_events"); put("event_type", eventType) }) { trySend(it) }
+    fun events(eventType: String): Flow<JsonObject> =
+        subscription(buildJsonObject { put("type", "subscribe_events"); put("event_type", eventType) })
+
+    /** [subscribe] como Flow: assina enquanto alguém coleta. */
+    fun subscription(payload: JsonObject): Flow<JsonObject> = callbackFlow {
+        val sub = subscribe(payload) { trySend(it) }
         awaitClose { sub.close() }
     }
 
@@ -430,6 +452,10 @@ class HaConnection(
         const val DEFAULT_TIMEOUT_MS = 15_000L
         const val LONG_TIMEOUT_MS = 60_000L
         const val AUTH_TIMEOUT_MS = 15_000L
+
+        /** Comandos da integração Smart Home Launcher (HACS, 0.2.0+). */
+        const val INTEGRATION_REGISTRY = "smart_home_launcher/registry"
+        const val INTEGRATION_SUBSCRIBE_ALERTS = "smart_home_launcher/subscribe_alerts"
 
         /** 1 s, 2 s, 4 s… até 30 s, com ±20% para vários painéis não reconectarem juntos. */
         fun defaultBackoff(attempt: Int): Long {

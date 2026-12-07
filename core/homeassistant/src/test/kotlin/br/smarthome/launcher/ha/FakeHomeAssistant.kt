@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class FakeHomeAssistant(
     private val validToken: String = TOKEN,
     var supportsSubscribeEntities: Boolean = true,
+    /** Integração Smart Home Launcher 0.2.0+ instalada (comandos próprios e pareamento). */
+    var hasIntegration: Boolean = false,
 ) : AutoCloseable {
 
     val server = MockWebServer()
@@ -131,6 +133,18 @@ class FakeHomeAssistant(
                     )).toString(),
                 )
                 "get_config" -> webSocket.send(result(id!!, buildJsonObject { put("location_name", "Casa de Teste"); put("version", "2026.12.0") }).toString())
+                "smart_home_launcher/registry" -> if (hasIntegration) {
+                    webSocket.send(
+                        result(id!!, Json.parseToJsonElement(
+                            """{"areas":[{"area_id":"cozinha","name":"Cozinha","icon":null}],
+                               "devices":[{"id":"d2","name":"Exaustor","name_by_user":null,"area_id":"cozinha","manufacturer":null,"model":null}],
+                               "entities":[{"entity_id":"fan.exaustor","device_id":"d2","area_id":null,"name":null,"original_name":"Exaustor",
+                                 "platform":"esphome","hidden_by":null,"disabled_by":null,"entity_category":null}]}""",
+                        )).toString(),
+                    )
+                } else {
+                    webSocket.send(error(id!!, "unknown_command", "Unknown command.").toString())
+                }
                 "config/area_registry/list" -> webSocket.send(result(id!!, Json.parseToJsonElement("""[{"area_id":"sala","name":"Sala","icon":null}]""")).toString())
                 "config/device_registry/list" -> webSocket.send(result(id!!, Json.parseToJsonElement("""[{"id":"d1","name":"Lâmpada","name_by_user":null,"area_id":"sala","manufacturer":"X","model":"Y"}]""")).toString())
                 "config/entity_registry/list" -> webSocket.send(result(id!!, Json.parseToJsonElement("""[{"entity_id":"light.sala","device_id":"d1","area_id":null,"name":null,"original_name":"Sala","platform":"hue","hidden_by":null,"disabled_by":null,"entity_category":null}]""")).toString())

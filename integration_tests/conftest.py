@@ -17,6 +17,6 @@ import custom_components  # noqa: E402,F401
 try:
     import pytest_homeassistant_custom_component  # noqa: F401
 except ImportError:
-    collect_ignore = ["test_ha.py"]
+    collect_ignore = ["test_ha.py", "test_pairing_ha.py"]
 else:
     pytest_plugins = ["pytest_homeassistant_custom_component"]

@@ -147,5 +147,13 @@
         }
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Parear uma central",
+        "description": "Na central Android: Configurações → Home Assistant → **Conectar pela integração**, e digite o código:\n\n## {code}\n\nVale por {minutes} minutos e uma única vez. Centrais pareadas:\n{centrals}\n\nPara tirar o acesso de uma central, exclua o dispositivo dela."
+      }
+    }
   }
 }

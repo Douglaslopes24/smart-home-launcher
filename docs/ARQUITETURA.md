@@ -277,6 +277,32 @@ Regras de dependência:
   deslocamento muda; o protetor de tela usa a última interação observada na passagem inicial
   dos toques (sem consumir nada) e não liga com câmeras, editor, PIN ou alertas na tela.
 
+### Conexão própria pela integração (etapa 12)
+
+- **Pareamento** (`custom_components/.../pairing.py`, `pair_view.py`, `access.py`): **Configurar**
+  na integração gera um código (alfabeto sem 0/O/1/I/L, comparado em tempo constante, uso
+  único, 10 min, cancelado após 5 erros). `POST /api/smart_home_launcher/pair` é a única rota
+  sem autenticação; tem limite por endereço (10 em 10 min) e só responde com um código ativo.
+  Em troca do código, a integração cria (uma vez) o usuário **Smart Home Launcher** no grupo de
+  usuários comuns — nunca administrador, nunca dono (recusa parear antes da configuração
+  inicial do HA) — e um token de longa duração por central (`device_id` estável, gerado no
+  aparelho e guardado no cofre, fora dos backups). Parear de novo substitui o token anterior.
+- **Revogação**: cada central é um dispositivo; `async_remove_config_entry_device` apaga o token
+  dela; remover a integração apaga o usuário e todos os tokens. Usuário desativado por um
+  administrador é respeitado (o pareamento é recusado com explicação).
+- **Comandos próprios** (`websocket.py`, só para administradores ou o usuário da integração):
+  `smart_home_launcher/registry` (áreas, dispositivos e entidades num comando só) e
+  `smart_home_launcher/subscribe_alerts` (o `subscribe_events` do HA recusa eventos
+  personalizados a quem não é administrador). No app, `HaConnection.fetchRegistry` tenta o
+  comando próprio e cai para os `config/*_registry/list`; `AlertCenter` assina os dois caminhos
+  de alerta e descarta repetições pelo id.
+- **App**: `HaPairing` (`core:homeassistant`, JVM) faz a troca e traduz cada recusa numa
+  mensagem; `HaDiscovery` (`core:data`) busca `_home-assistant._tcp` com `NsdManager` só com a
+  tela aberta, resolvendo um serviço por vez (antes do Android 14 o sistema recusa resoluções
+  simultâneas) e preferindo o IP anunciado (não depende de DNS `.local`). O endereço que
+  respondeu ao pareamento é salvo; o outro (local ou remoto) vem do que o próprio HA tem
+  configurado.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |
@@ -324,5 +350,8 @@ e o nome da rede Wi-Fi (que exigiria localização) não é exibido.
 - **Alertas em segundo plano:** dependem de serviço em primeiro plano; algumas fabricantes
   encerram apps agressivamente — o app orienta a desativar a otimização de bateria.
 - **Login OAuth do Home Assistant:** exige uma página pública que declare o `redirect_uri` do app.
-  Por isso a autenticação usa token de longa duração (criado no perfil do usuário no HA).
+  Por isso a conexão usa o pareamento por código da integração (token de longa duração criado
+  pela própria integração) ou, sem ela, um token criado no perfil do usuário.
+- **Descoberta na rede:** depende de multicast (mDNS). Rede de convidados, VLANs e alguns
+  roteadores bloqueiam; aí o endereço é digitado.
 - **Certificados autoassinados:** não aceitos nesta versão; use HTTP na rede local ou HTTPS válido.

@@ -9,6 +9,7 @@ import br.smarthome.launcher.data.BrightnessEngine
 import br.smarthome.launcher.data.CameraRepository
 import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
+import br.smarthome.launcher.data.HaDiscovery
 import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
 import br.smarthome.launcher.data.KioskManager
@@ -40,7 +41,9 @@ class AppContainer(context: Context) {
     val networkMonitor = NetworkMonitor(appContext, appScope)
     val installedApps = InstalledAppsRepository(appContext, appScope)
     val secretStore = SecretStore(appContext)
-    val homeAssistant = HomeAssistantRepository(appScope, settingsRepository, networkMonitor, secretStore)
+    private val appVersion = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "?"
+    val homeAssistant = HomeAssistantRepository(appScope, settingsRepository, networkMonitor, secretStore, appVersion)
+    val haDiscovery = HaDiscovery(appContext)
     val deviceStatus = DeviceStatusMonitor(appContext, appScope)
     val systemBrightness = SystemBrightness(appContext)
     val wallpapers = WallpaperRepository(appContext)
@@ -52,7 +55,7 @@ class AppContainer(context: Context) {
     val cameras = CameraRepository(homeAssistant)
     val backups = BackupRepository(
         appContext, layoutRepository, settingsRepository, wallpapers,
-        appVersion = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "?",
+        appVersion = appVersion,
     )
     val kiosk = KioskManager(
         appContext,

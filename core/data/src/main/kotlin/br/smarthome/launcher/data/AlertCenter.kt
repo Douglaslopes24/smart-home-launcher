@@ -88,6 +88,13 @@ class AlertCenter(
             }
         }
         scope.launch {
+            // Mesmo alerta pela integração: chega também à central pareada (que não é administradora).
+            // Repetições entre os caminhos são descartadas pelo id em handle().
+            homeAssistant.integrationAlerts().collect { event ->
+                event.obj("data")?.let { handle(it) }
+            }
+        }
+        scope.launch {
             // O que já foi visto vem do disco: um alerta antigo não reaparece ao reabrir o app.
             val seen = HashMap(store.data.first().seenEvents)
             homeAssistant.entities.collect { all ->

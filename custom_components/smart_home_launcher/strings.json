@@ -147,5 +147,13 @@
         }
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pair a launcher",
+        "description": "On the Android launcher: Settings → Home Assistant → **Connect via the integration**, and enter the code:\n\n## {code}\n\nValid for {minutes} minutes, once. Paired launchers:\n{centrals}\n\nTo revoke a launcher, delete its device."
+      }
+    }
   }
 }

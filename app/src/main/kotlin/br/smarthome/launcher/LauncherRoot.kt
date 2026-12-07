@@ -67,7 +67,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
         initializer { SettingsViewModel(container.layoutRepository, container.settingsRepository) }
     })
     val haSettingsViewModel: HomeAssistantSettingsViewModel = viewModel(factory = viewModelFactory {
-        initializer { HomeAssistantSettingsViewModel(container.homeAssistant) }
+        initializer { HomeAssistantSettingsViewModel(container.homeAssistant, container.haDiscovery, container.deviceStatus.info.model) }
     })
     val alertsViewModel: AlertsViewModel = viewModel(factory = viewModelFactory {
         initializer { AlertsViewModel(container.settingsRepository, container.alertCenter, container.deviceStatus.info.model) }

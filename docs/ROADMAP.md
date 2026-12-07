@@ -151,3 +151,14 @@ na interface — nada de botões sem ação).
       segurança, nome da central e brilho do aparelho todo continuam os do aparelho
 - [x] Proteção OLED: deslocamento de 3 dp em ciclo e protetor de tela (relógio que muda de lugar)
 - [x] Capa do que está tocando no widget de mídia (pendência da etapa 4)
+
+## Etapa 12 — Conexão própria pela integração ✅
+- [x] Integração 0.2.0: código de pareamento (8 caracteres, 10 min, uso único, trava após 5 erros,
+      limite por endereço) em **Configurar**; usuário próprio sem administrador e um token por
+      central; cada central é um dispositivo (excluir = cortar o acesso)
+- [x] Comandos próprios para esse usuário: registro (áreas/dispositivos/entidades) e alertas em
+      tempo real; o app usa os dois e cai para os comandos padrão do HA sem a integração
+- [x] Central encontra o Home Assistant na rede (zeroconf) e salva endereço local, remoto e
+      token de uma vez; token manual continua como opção avançada
+- [x] Testes: pareamento completo num Home Assistant real (pytest), cliente com servidor falso
+      (JVM) e captura de tela da seção

@@ -53,14 +53,46 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 
 ## Conectar ao Home Assistant
 
-1. No Home Assistant: seu perfil → **Segurança** → **Tokens de acesso de longa duração** → Criar token.
-2. No launcher: **Configurações → Home Assistant**. Informe o endereço local
-   (ex.: `http://192.168.0.10:8123`) e, se quiser acesso fora de casa, o remoto
-   (Nabu Casa, DuckDNS…). Cole o token, toque em **Testar** e depois em **Salvar e conectar**.
-3. Em **Descobrir e selecionar entidades**, marque o que pretende usar nos widgets.
+### Pela integração (recomendado)
 
-O token precisa ser de um usuário administrador para listar áreas e dispositivos; sem isso a
-conexão funciona, mas as entidades aparecem sem área.
+A integração **Smart Home Launcher** (pasta `custom_components/`, versão 0.2.0 ou mais nova) dá a
+cada central um acesso próprio, sem copiar token:
+
+1. **Instale a integração pelo HACS:** HACS → menu ⋮ → *Repositórios personalizados* → adicione
+   este repositório com o tipo **Integração** → instale **Smart Home Launcher** → reinicie o
+   Home Assistant (2024.12 ou mais novo).
+2. Em **Configurações → Dispositivos e serviços → Adicionar integração**, escolha
+   **Smart Home Launcher** (uma vez só).
+3. Na integração, toque em **Configurar**: aparece um **código de 8 caracteres**, válido por
+   10 minutos e de uso único.
+4. Na central: **Configurações → Home Assistant → Conectar pela integração**. O Home Assistant da
+   rede aparece sozinho na lista (ou digite o endereço); digite o código e o nome da central e
+   toque em **Conectar**. Endereço local, remoto e acesso são salvos de uma vez.
+5. Em **Descobrir e selecionar entidades**, marque o que pretende usar nos widgets.
+
+O que a integração faz por trás:
+
+- Cria um usuário **Smart Home Launcher** *sem* poder de administrador (só controla e lê a casa,
+  não mexe em configuração) e um token exclusivo para cada central.
+- Cada central vira um **dispositivo** da integração. **Excluir o dispositivo corta o acesso
+  daquela central na hora**; remover a integração apaga o usuário e todos os tokens.
+- Código errado tem limite: 5 erros cancelam o código, e mais de 10 tentativas em 10 minutos de
+  um mesmo endereço são recusadas.
+- Entrega áreas, dispositivos e alertas em tempo real a esse usuário, coisas que o Home Assistant
+  normalmente só libera para administradores.
+- Se um administrador desativar o usuário Smart Home Launcher, o pareamento é recusado (não cria
+  outro por baixo dos panos).
+
+A busca na rede usa o anúncio que o próprio Home Assistant faz (zeroconf). Rede de convidados,
+VLAN separada ou roteador que bloqueia multicast escondem o anúncio; nesses casos, digite o
+endereço.
+
+### Manual, com token (avançado)
+
+Sem a integração: no Home Assistant, seu perfil → **Segurança** → **Tokens de acesso de longa
+duração** → Criar token. Na central, abra **Conexão manual com token (avançado)**, informe os
+endereços, cole o token, toque em **Testar** e depois em **Salvar e conectar**. Com um token de
+usuário comum, os alertas por evento só chegam com a integração instalada.
 
 ## Modo bloqueado e quiosque
 
@@ -101,6 +133,8 @@ data:
 
 **Sem a integração:** dispare o evento `smart_home_launcher_alert` com os mesmos campos em
 `event_data` — nesse caso, o token configurado na central precisa ser de um administrador.
+Centrais conectadas pela integração recebem os alertas pelo comando próprio dela
+(`smart_home_launcher/subscribe_alerts`), sem precisar de administrador.
 
 Para apagar um alerta, use `smart_home_launcher.clear_alert` (ou `clear: true`) com a mesma
 `tag`. Com `targets`, só as centrais com esses nomes mostram o alerta (o nome fica em

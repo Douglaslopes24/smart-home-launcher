@@ -100,3 +100,64 @@ def test_manifesto_e_hacs():
 def test_python_valido():
     for file in COMPONENT.glob("*.py"):
         ast.parse(file.read_text(encoding="utf-8"), filename=str(file))
+
+
+# ---------------------------------------------------------------- pareamento (sem Home Assistant)
+
+spec_p = importlib.util.spec_from_file_location("pairing", COMPONENT / "pairing.py")
+pairing = importlib.util.module_from_spec(spec_p)
+spec_p.loader.exec_module(pairing)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_codigo_de_uso_unico_e_tolerante():
+    codes = pairing.PairingCodes(ttl=600, max_failures=5, clock=Clock())
+    code = codes.issue()
+    assert len(code) == 8 and set(code) <= set(pairing.ALPHABET)
+    typed = pairing.display(code).lower().replace("-", " - ")
+    assert codes.check(typed) == "ok"
+    assert codes.check(code) == "invalid", "não vale duas vezes"
+
+
+def test_codigo_expira():
+    clock = Clock()
+    codes = pairing.PairingCodes(ttl=600, max_failures=5, clock=clock)
+    code = codes.issue()
+    clock.t += 601
+    assert codes.check(code) == "expired"
+    assert not codes.active
+
+
+def test_codigo_trava_apos_erros():
+    codes = pairing.PairingCodes(ttl=600, max_failures=3, clock=Clock())
+    code = codes.issue()
+    assert codes.check("AAAAAAAA") == "invalid"
+    assert codes.check("BBBBBBBB") == "invalid"
+    assert codes.check("CCCCCCCC") == "locked"
+    assert codes.check(code) == "invalid", "depois de travar, nem o certo vale"
+
+
+def test_novo_codigo_substitui_o_anterior():
+    codes = pairing.PairingCodes(ttl=600, max_failures=5, clock=Clock())
+    first = codes.issue()
+    second = codes.issue()
+    if first != second:
+        assert codes.check(first) == "invalid", "o código antigo deixa de valer"
+    assert codes.check(second) == "ok"
+
+
+def test_limite_por_endereco():
+    clock = Clock()
+    limiter = pairing.RateLimiter(attempts=3, window=60, clock=clock)
+    assert all(limiter.allow("10.0.0.5") for _ in range(3))
+    assert not limiter.allow("10.0.0.5")
+    assert limiter.allow("10.0.0.6"), "outro endereço não é afetado"
+    clock.t += 61
+    assert limiter.allow("10.0.0.5")

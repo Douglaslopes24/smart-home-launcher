@@ -175,6 +175,16 @@ class HaConnectionTest {
     }
 
     @Test
+    fun `com a integração, o registro vem pelo comando próprio`() = runBlocking {
+        ha.hasIntegration = true
+        connect()
+        awaitState { it is HaConnectionState.Connected }
+        val registry = connection.fetchRegistry()
+        assertEquals("Cozinha", registry.areaOf("fan.exaustor")?.name)
+        assertEquals(0, ha.countReceived("config/area_registry/list"))
+    }
+
+    @Test
     fun `endereço fora do ar fica desconectado com motivo`() = runBlocking {
         val port = ha.server.port
         ha.close()

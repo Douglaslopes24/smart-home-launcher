@@ -8,6 +8,8 @@ import br.smarthome.launcher.ha.Forecasts
 import br.smarthome.launcher.ha.HaClientConfig
 import br.smarthome.launcher.ha.HaConnection
 import br.smarthome.launcher.ha.HaConnectionState
+import br.smarthome.launcher.ha.HaPairing
+import br.smarthome.launcher.ha.HaPairingResult
 import br.smarthome.launcher.ha.HaProbe
 import br.smarthome.launcher.ha.HaProbeResult
 import br.smarthome.launcher.ha.HaRegistry
@@ -15,6 +17,7 @@ import br.smarthome.launcher.ha.HaSubscription
 import br.smarthome.launcher.ha.HaUrl
 import br.smarthome.launcher.model.HomeAssistantSettings
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +53,7 @@ class HomeAssistantRepository(
     private val settingsRepository: SettingsRepository,
     private val networkMonitor: NetworkMonitor,
     private val secrets: SecretStore,
+    private val appVersion: String = "",
 ) {
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -114,6 +118,44 @@ class HomeAssistantRepository(
         connection.reconnectNow()
     }
 
+    /**
+     * Pareamento pela integração Smart Home Launcher: troca o código mostrado no Home Assistant
+     * por um token exclusivo desta central e salva endereços + token de uma vez.
+     * [centralName] vira o nome do dispositivo no HA e o nome usado nos alvos de alertas;
+     * vazio, o HA recebe [defaultName] e o nome dos alertas não muda.
+     */
+    suspend fun pairWithIntegration(baseUrl: String, code: String, centralName: String, defaultName: String): HaPairingResult {
+        val name = centralName.trim()
+        val result = HaPairing.pair(httpClient, baseUrl, code, name.ifEmpty { defaultName }, centralId(), appVersion)
+        if (result is HaPairingResult.Paired) {
+            val (local, remote) = HaPairing.addresses(result)
+            withContext(Dispatchers.IO) { secrets.put(TOKEN_KEY, result.grant.token) }
+            settingsRepository.update {
+                it.copy(
+                    homeAssistant = it.homeAssistant.copy(localUrl = local.orEmpty(), remoteUrl = remote.orEmpty()),
+                    alerts = if (name.isNotEmpty()) it.alerts.copy(deviceName = name) else it.alerts,
+                )
+            }
+            token.value = result.grant.token
+            connection.reconnectNow()
+        }
+        return result
+    }
+
+    /** Nome desta central nos alertas (e no Home Assistant, quando pareada); vazio = modelo do aparelho. */
+    val centralName: StateFlow<String?> = settingsRepository.settings
+        .map { it?.alerts?.deviceName }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /**
+     * Identificador estável desta central para a integração (um token por aparelho; parear de
+     * novo substitui o anterior). Fica no cofre local, fora dos backups: um backup restaurado
+     * em outro tablet não se passa por este.
+     */
+    private suspend fun centralId(): String = withContext(Dispatchers.IO) {
+        secrets.get(CENTRAL_ID_KEY) ?: UUID.randomUUID().toString().also { secrets.put(CENTRAL_ID_KEY, it) }
+    }
+
     /** Desconecta e apaga endereço e token deste aparelho. */
     suspend fun forgetServer() {
         withContext(Dispatchers.IO) { secrets.put(TOKEN_KEY, null) }
@@ -144,6 +186,14 @@ class HomeAssistantRepository(
     fun subscribe(payload: JsonObject, onEvent: (JsonObject) -> Unit): HaSubscription = connection.subscribe(payload, onEvent)
 
     fun events(eventType: String): Flow<JsonObject> = connection.events(eventType)
+
+    /**
+     * Alertas pela integração (0.2.0+). Necessário para o usuário próprio da central: o HA só
+     * deixa administradores assinarem eventos personalizados com `subscribe_events`.
+     * Com integração antiga o comando não existe e a assinatura simplesmente fica inativa.
+     */
+    fun integrationAlerts(): Flow<JsonObject> =
+        connection.subscription(buildJsonObject { put("type", HaConnection.INTEGRATION_SUBSCRIBE_ALERTS) })
 
     /**
      * Previsão do tempo (`weather/subscribe_forecast`, HA 2023.9+). A assinatura é refeita
@@ -222,6 +272,7 @@ class HomeAssistantRepository(
 
     private companion object {
         const val TOKEN_KEY = "ha_token"
+        const val CENTRAL_ID_KEY = "central_id"
 
         /** Teto de download de uma imagem (uma foto grande de câmera tem ~1–3 MB). */
         const val MAX_IMAGE_BYTES = 10L * 1024 * 1024
