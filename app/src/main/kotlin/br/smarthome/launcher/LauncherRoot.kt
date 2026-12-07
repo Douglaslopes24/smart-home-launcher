@@ -32,6 +32,8 @@ import br.smarthome.launcher.designsystem.resolveColors
 import br.smarthome.launcher.feature.launcher.HomeScreen
 import br.smarthome.launcher.feature.launcher.HomeViewModel
 import br.smarthome.launcher.feature.settings.SettingsRoute
+import br.smarthome.launcher.feature.settings.SettingsSection
+import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
 import br.smarthome.launcher.feature.settings.SettingsViewModel
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.OrientationLock
@@ -44,17 +46,21 @@ private enum class Screen { HOME, SETTINGS }
 fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory {
         initializer {
-            HomeViewModel(container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps)
+            HomeViewModel(container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps, container.homeAssistant)
         }
     })
     val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(container.layoutRepository, container.settingsRepository) }
+    })
+    val haSettingsViewModel: HomeAssistantSettingsViewModel = viewModel(factory = viewModelFactory {
+        initializer { HomeAssistantSettingsViewModel(container.homeAssistant) }
     })
 
     val document by container.layoutRepository.document.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
     val theme = document?.activeProfile?.theme ?: ThemeSettings()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
     LaunchedEffect(homePressed) { homePressed.collect { screen = Screen.HOME } }
     // Na tela inicial, "voltar" não tem para onde ir: um launcher nunca se fecha.
@@ -64,13 +70,17 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
 
     LauncherTheme(theme) {
         Box(Modifier.fillMaxSize()) {
-            HomeScreen(homeViewModel, homePressed, onOpenSettings = { screen = Screen.SETTINGS })
+            HomeScreen(
+                homeViewModel, homePressed,
+                onOpenSettings = { settingsSection = null; screen = Screen.SETTINGS },
+                onOpenHomeAssistantSettings = { settingsSection = SettingsSection.HOME_ASSISTANT; screen = Screen.SETTINGS },
+            )
             AnimatedVisibility(
                 visible = screen == Screen.SETTINGS,
                 enter = slideInVertically { it / 8 } + fadeIn(),
                 exit = slideOutVertically { it / 8 } + fadeOut(),
             ) {
-                SettingsRoute(settingsViewModel, onExit = { screen = Screen.HOME })
+                SettingsRoute(settingsViewModel, haSettingsViewModel, settingsSection, onExit = { screen = Screen.HOME })
             }
         }
     }

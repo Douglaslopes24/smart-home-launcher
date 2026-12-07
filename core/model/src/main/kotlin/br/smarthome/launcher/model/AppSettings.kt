@@ -9,7 +9,23 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppSettings(
     val launcher: LauncherBehavior = LauncherBehavior(),
+    val homeAssistant: HomeAssistantSettings = HomeAssistantSettings(),
 )
+
+/** Servidor Home Assistant. O token fica no cofre (Android Keystore), não aqui. */
+@Serializable
+data class HomeAssistantSettings(
+    /** Ex.: http://192.168.0.10:8123 — usado na rede de casa. */
+    val localUrl: String = "",
+    /** Ex.: https://minhacasa.duckdns.org ou o endereço do Nabu Casa — usado fora de casa. */
+    val remoteUrl: String = "",
+    /** No Wi-Fi/Ethernet tenta o endereço local primeiro. */
+    val preferLocalOnWifi: Boolean = true,
+    /** Entidades escolhidas na tela de descoberta; aparecem primeiro ao montar widgets. */
+    val selectedEntities: Set<String> = emptySet(),
+) {
+    val isConfigured: Boolean get() = localUrl.isNotBlank() || remoteUrl.isNotBlank()
+}
 
 @Serializable
 data class LauncherBehavior(

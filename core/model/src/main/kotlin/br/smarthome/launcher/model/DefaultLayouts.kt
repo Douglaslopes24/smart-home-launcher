@@ -37,8 +37,8 @@ object DefaultLayouts {
             ),
             Widget(
                 id = newId(),
-                portrait = Frame(0.06f, 0.37f, 0.88f, 0.09f),
-                landscape = Frame(0.58f, 0.08f, 0.38f, 0.16f),
+                portrait = Frame(0.06f, 0.37f, 0.88f, 0.12f),
+                landscape = Frame(0.58f, 0.08f, 0.38f, 0.22f),
                 spec = ConnectivitySpec(),
             ),
         ),

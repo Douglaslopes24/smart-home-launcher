@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.runtime.Composable
@@ -20,10 +21,14 @@ import br.smarthome.launcher.designsystem.RowDivider
 import br.smarthome.launcher.designsystem.ScreenScaffold
 import br.smarthome.launcher.designsystem.SettingsGroup
 import br.smarthome.launcher.designsystem.SettingsRow
+import br.smarthome.launcher.feature.settings.ha.EntitiesScreen
+import br.smarthome.launcher.feature.settings.ha.HomeAssistantScreen
+import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
 
 /** Seções da central de configurações. Só entram aqui seções já funcionais. */
 enum class SettingsSection(val title: String, val subtitle: String, val icon: ImageVector) {
     APPEARANCE("Aparência", "Tema, cor de destaque, fontes e cartões", Icons.Filled.Palette),
+    HOME_ASSISTANT("Home Assistant", "Servidor, token, estado da conexão e entidades", Icons.Filled.Hub),
     LAUNCHER("Launcher", "Launcher padrão, tela cheia, orientação", Icons.Filled.Home),
     ABOUT("Informações do app", "Versão, aparelho e licença", Icons.Filled.Info),
 }
@@ -33,19 +38,37 @@ enum class SettingsSection(val title: String, val subtitle: String, val icon: Im
  * [onExit] é chamado ao voltar da lista principal.
  */
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel, onExit: () -> Unit) {
-    var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
-    BackHandler { if (section != null) section = null else onExit() }
+fun SettingsRoute(
+    viewModel: SettingsViewModel,
+    haViewModel: HomeAssistantSettingsViewModel,
+    initialSection: SettingsSection?,
+    onExit: () -> Unit,
+) {
+    var section by rememberSaveable { mutableStateOf(initialSection) }
+    var showEntities by rememberSaveable { mutableStateOf(false) }
+    BackHandler {
+        when {
+            showEntities -> showEntities = false
+            // Aberta direto numa seção (ex.: tocando no estado do HA): voltar retorna à tela inicial.
+            section != null && section != initialSection -> section = null
+            else -> onExit()
+        }
+    }
 
     AnimatedContent(
         targetState = section,
         transitionSpec = { (slideInHorizontally { it / 6 } + fadeIn()) togetherWith fadeOut() },
         label = "settings",
     ) { current ->
-        val back = { section = null }
+        val back = { if (initialSection != null && current == initialSection) onExit() else section = null }
         when (current) {
             null -> SettingsHome(onSelect = { section = it }, onBack = onExit)
             SettingsSection.APPEARANCE -> AppearanceScreen(viewModel, back)
+            SettingsSection.HOME_ASSISTANT -> if (showEntities) {
+                EntitiesScreen(haViewModel, onBack = { showEntities = false })
+            } else {
+                HomeAssistantScreen(haViewModel, back, onOpenEntities = { showEntities = true })
+            }
             SettingsSection.LAUNCHER -> LauncherSettingsScreen(viewModel, back)
             SettingsSection.ABOUT -> AboutScreen(back)
         }

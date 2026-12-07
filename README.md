@@ -17,11 +17,25 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
   Início; gaveta de apps com busca, perfil de trabalho, informações e desinstalação.
 - **Relógio** em 7 estilos (digitais e analógicos), 12/24 h, segundos, data e animações, que se
   ajusta sozinho ao tamanho do widget.
-- **Data**, **estado da rede** e rótulos de texto.
+- **Home Assistant com integração própria** (WebSocket): estados em tempo real, reconexão
+  automática, endereço local/remoto conforme a rede, token cifrado no Keystore, teste de conexão
+  e descoberta de entidades por tipo e área.
+- **Data**, **estado da rede e da conexão com o HA** e rótulos de texto.
 - **Temas:** grafite, preto absoluto (OLED), claro e personalizado; cor de destaque, fonte,
   opacidade e arredondamento dos cartões.
 - **Páginas** com deslize lateral; layout separado para retrato e paisagem.
 - **Tela cheia**, **tela sempre ligada** e **orientação fixa** para painéis de parede.
+
+## Conectar ao Home Assistant
+
+1. No Home Assistant: seu perfil → **Segurança** → **Tokens de acesso de longa duração** → Criar token.
+2. No launcher: **Configurações → Home Assistant**. Informe o endereço local
+   (ex.: `http://192.168.0.10:8123`) e, se quiser acesso fora de casa, o remoto
+   (Nabu Casa, DuckDNS…). Cole o token, toque em **Testar** e depois em **Salvar e conectar**.
+3. Em **Descobrir e selecionar entidades**, marque o que pretende usar nos widgets.
+
+O token precisa ser de um usuário administrador para listar áreas e dispositivos; sem isso a
+conexão funciona, mas as entidades aparecem sem área.
 
 ## Gestos
 

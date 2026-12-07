@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Home Assistant. Tráfego HTTP é permitido porque o endereço local costuma ser
+         http://IP:8123 na rede de casa; a tela de configuração alerta quando um endereço
+         remoto não usa HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Abre o diálogo de desinstalação do sistema a partir da gaveta de apps. -->
@@ -22,6 +25,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.SmartHome">
 
         <activity

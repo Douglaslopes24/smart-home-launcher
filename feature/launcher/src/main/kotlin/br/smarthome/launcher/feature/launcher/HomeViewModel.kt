@@ -5,12 +5,15 @@ import android.graphics.Rect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.smarthome.launcher.data.AppEntry
+import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
 import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.data.SettingsRepository
-import br.smarthome.launcher.feature.launcher.widgets.WidgetEnvironment
+import br.smarthome.launcher.ha.EntityState
+import br.smarthome.launcher.ha.HaConnectionState
+import kotlinx.coroutines.flow.Flow
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.Profile
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,7 +32,8 @@ class HomeViewModel(
     settingsRepository: SettingsRepository,
     networkMonitor: NetworkMonitor,
     private val appsRepository: InstalledAppsRepository,
-) : ViewModel(), WidgetEnvironment {
+    private val homeAssistant: HomeAssistantRepository,
+) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
         layoutRepository.document.filterNotNull(),
@@ -37,7 +41,12 @@ class HomeViewModel(
     ) { doc, settings -> HomeUiState(doc.activeProfile, settings.launcher) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val network: StateFlow<NetworkStatus> = networkMonitor.status
+    val network: StateFlow<NetworkStatus> = networkMonitor.status
+    val haState: StateFlow<HaConnectionState> = homeAssistant.state
+
+    fun entity(entityId: String): Flow<EntityState?> = homeAssistant.entity(entityId)
+
+    fun reconnectHomeAssistant() = homeAssistant.reconnectNow()
 
     val apps: StateFlow<List<AppEntry>> = appsRepository.apps
 

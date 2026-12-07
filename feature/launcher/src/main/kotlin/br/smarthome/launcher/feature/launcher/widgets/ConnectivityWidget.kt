@@ -1,5 +1,6 @@
 package br.smarthome.launcher.feature.launcher.widgets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cable
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.VpnLock
 import androidx.compose.material.icons.filled.Wifi
@@ -19,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -28,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.smarthome.launcher.data.NetworkStatus
+import br.smarthome.launcher.data.StatusLevel
+import br.smarthome.launcher.data.describe
+import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.data.Transport
 import br.smarthome.launcher.designsystem.AutoSizeText
 import br.smarthome.launcher.designsystem.LauncherTheme
@@ -38,11 +45,35 @@ import br.smarthome.launcher.model.ConnectivitySpec
 fun ConnectivityWidget(spec: ConnectivitySpec) {
     val env = LocalWidgetEnvironment.current
     val network by env.network.collectAsStateWithLifecycle()
-    val lines = buildList {
-        if (spec.showNetwork) add(networkLine(network))
-    }
+    val ha by env.haState.collectAsStateWithLifecycle()
+    val c = LauncherTheme.colors
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-        lines.forEach { line -> StatusLine(line, Modifier.fillMaxWidth().weight(1f)) }
+        if (spec.showNetwork) StatusLine(networkLine(network), Modifier.fillMaxWidth().weight(1f))
+        if (spec.showHomeAssistant) {
+            val info = ha.describe()
+            val action: (() -> Unit)? = when (ha) {
+                HaConnectionState.NotConfigured, is HaConnectionState.AuthFailed -> env::openHomeAssistantSettings
+                is HaConnectionState.Disconnected -> env::reconnectHomeAssistant
+                else -> null
+            }
+            StatusLine(
+                StatusLineData(
+                    icon = Icons.Filled.Hub,
+                    title = if (ha is HaConnectionState.Connected || ha is HaConnectionState.NotConfigured) "Home Assistant" else info.title,
+                    detail = if (ha is HaConnectionState.Connected) "Conectado · ${info.detail}" else info.detail,
+                    color = when (info.level) {
+                        StatusLevel.OK -> c.success
+                        StatusLevel.WORKING -> c.accent
+                        StatusLevel.WARNING -> c.warning
+                        StatusLevel.ERROR -> c.danger
+                        StatusLevel.NEUTRAL -> c.textMuted
+                    },
+                    pulsing = info.level == StatusLevel.WORKING,
+                ),
+                Modifier.fillMaxWidth().weight(1f)
+                    .then(if (action != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = action) else Modifier),
+            )
+        }
     }
 }
 

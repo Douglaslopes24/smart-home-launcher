@@ -102,6 +102,18 @@ Regras de dependência:
 - Reconexão com recuo exponencial e *jitter*, retomada imediata quando a rede volta, e
   ordem de endereços (local/remoto) conforme a rede atual (Wi-Fi/Ethernet → local primeiro).
 - Token de acesso de longa duração, cifrado com AES-GCM cuja chave vive no Android Keystore.
+  O app não faz backup (`allowBackup=false` e regras de extração vazias): o token nunca sai do
+  aparelho.
+- `supported_features` com `coalesce_messages` (várias mensagens por quadro); em versões antigas
+  sem `subscribe_entities`, o cliente cai para `get_states` + evento `state_changed`.
+- Assinaturas feitas por widgets/alertas são **persistentes**: o cliente as refaz a cada reconexão,
+  então quem assina não precisa saber que a conexão caiu.
+- Token recusado não entra em laço de tentativas: o estado fica em "Acesso negado" até o usuário
+  salvar um token novo ou pedir "Tentar agora".
+- HTTP sem TLS é aceito (`usesCleartextTraffic`) porque o endereço local típico é
+  `http://IP:8123`; a tela de configuração avisa quando o endereço **remoto** não usa HTTPS.
+- Código: `core:homeassistant` (cliente puro JVM, testado contra um servidor falso com
+  MockWebServer) e `core:data/HomeAssistantRepository` (rede, token, configurações).
 
 ## Permissões
 

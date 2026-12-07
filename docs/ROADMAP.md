@@ -21,13 +21,17 @@ na interface — nada de botões sem ação).
 - [x] Configurações: Aparência, Launcher (tela cheia, tela ligada, orientação), Informações
 - [x] CI: testes, capturas de tela verificadas, APK debug e release
 
-## Etapa 2 — Integração Home Assistant
-- [ ] Cliente WebSocket próprio: autenticação, `subscribe_entities`, `call_service`, registros
-- [ ] Reconexão automática, local/remoto conforme a rede, testes contra servidor falso
-- [ ] Token cifrado no Android Keystore
-- [ ] Tela de conexão (endereços, token, testar, estado, tentar novamente)
-- [ ] Descoberta de entidades por domínio/área com busca e seleção
-- [ ] Indicador de conexão no widget de conectividade
+## Etapa 2 — Integração Home Assistant ✅
+- [x] Cliente WebSocket próprio: autenticação, `subscribe_entities` (com retorno a `get_states` +
+      `state_changed` em HA antigo), `call_service`, `fire_event`, registros de áreas/dispositivos/entidades
+- [x] Assinaturas persistentes (refeitas a cada reconexão) e agrupamento de mensagens (`coalesce_messages`)
+- [x] Reconexão automática com recuo exponencial, retomada imediata quando a rede volta,
+      endereço local/remoto conforme a rede; 20 testes contra um Home Assistant falso
+- [x] Token cifrado (AES-256-GCM, chave no Android Keystore), fora de qualquer backup
+- [x] Tela de conexão: endereços, token, testar, estado ao vivo, tentar novamente, apagar dados
+- [x] Descoberta de entidades por tipo/área com busca e seleção
+- [x] Indicador de conexão (verde/azul/amarelo/vermelho) no widget de conectividade; toque para
+      reconectar ou abrir a configuração
 
 ## Etapa 3 — Editor visual
 - [ ] Modo de edição: arrastar, redimensionar, grade opcional, guias de alinhamento

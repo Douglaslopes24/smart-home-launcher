@@ -77,6 +77,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     homePressed: Flow<Unit>,
     onOpenSettings: () -> Unit,
+    onOpenHomeAssistantSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val ui = state
@@ -103,7 +104,8 @@ fun HomeScreen(
         menuOpen = false
     }
 
-    CompositionLocalProvider(LocalWidgetEnvironment provides viewModel) {
+    val environment = remember(viewModel) { HomeWidgetEnvironment(viewModel) { onOpenHomeAssistantSettings() } }
+    CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
         val c = LauncherTheme.colors
         val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
         Box(
