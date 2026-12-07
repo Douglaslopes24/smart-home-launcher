@@ -1,5 +1,6 @@
 package br.smarthome.launcher.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -16,7 +17,11 @@ import javax.crypto.spec.GCMParameterSpec
  * guardada no Android Keystore — não pode ser extraída do aparelho, nem por backup.
  * Se a chave sumir (restauração em outro aparelho, limpeza do Keystore), o valor é descartado
  * e o usuário informa o token de novo — nunca um erro silencioso.
+ *
+ * Grava com `commit()` de propósito: quem salva o token conecta logo em seguida e precisa dele
+ * já no disco. É chamado fora da thread principal.
  */
+@SuppressLint("ApplySharedPref")
 class SecretStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)

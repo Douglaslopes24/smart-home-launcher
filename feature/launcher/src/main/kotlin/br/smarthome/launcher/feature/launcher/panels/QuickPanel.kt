@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.HorizontalDivider
@@ -135,6 +137,7 @@ interface QuickPanelActions {
     fun setThemeMode(mode: ThemeMode)
     fun editHome()
     fun openSettings()
+    fun openWallpaper()
 }
 
 /**
@@ -189,10 +192,11 @@ fun QuickPanel(state: QuickPanelState, actions: QuickPanelActions, sheetModifier
                     )
                     DeviceCard(state, actions)
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         PillButton("Editar tela", onClick = actions::editHome, icon = Icons.Filled.Dashboard, style = PillStyle.TONAL)
+                        PillButton("Papel de parede", onClick = actions::openWallpaper, icon = Icons.Filled.Wallpaper, style = PillStyle.TONAL)
                         PillButton("Configurações", onClick = actions::openSettings, icon = Icons.Filled.Settings, style = PillStyle.TONAL)
                     }
                 }

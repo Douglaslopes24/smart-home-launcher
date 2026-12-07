@@ -107,7 +107,7 @@ Regras de dependência:
 - **Glassmorphism:** o Compose não oferece desfoque do que está *atrás* de um elemento. A solução
   adotada (`Backdrop` em `Glass.kt`) é o papel de parede publicar uma versão pré-desfocada de si
   mesmo, e cada cartão desenhar exatamente o recorte que fica atrás dele. O resultado é vidro
-  fosco real, em qualquer Android 8+, sem custo de GPU por quadro. (Ativado na etapa do papel de parede.)
+  fosco real, em qualquer Android 8+, sem custo de GPU por quadro. (Ativado na etapa 6.)
 
 ## Home Assistant (etapa 2)
 
@@ -172,6 +172,25 @@ Regras de dependência:
 - **Atalhos** (`SideHandleSettings.shortcuts`) guardam só o id da entidade ou o app
   (pacote, classe e número de série do perfil); entidades são desenhadas com o mesmo widget da
   tela inicial (`SpecView`), com os mesmos toques e controles.
+
+### Papel de parede (etapa 6)
+
+- **Modelo** (`core:model/Wallpaper.kt`): tipo (do tema, do app, foto), enquadramento (zoom e
+  ponto de foco: a imagem cobre a tela como "center crop" em torno do foco, então o mesmo ajuste
+  serve em retrato e paisagem), desfoque, brilho, contraste e escurecimento. Cada perfil guarda
+  o principal e os intervalos por horário (o primeiro intervalo que vale ganha).
+- **Cálculos puros** (`WallpaperMath`): recorte, arraste do enquadramento, matriz de cor e
+  desfoque de caixa em 3 passadas (≈ gaussiano) — todos testados na JVM.
+- **Desenho** (`WallpaperBackground`): sem desfoque, a imagem é desenhada direto, nítida, com
+  filtro de cor. Com desfoque, uma cópia a 1/4 da tela é desfocada em segundo plano. O vidro usa
+  uma cópia a 1/8, desfocada ~28 dp, já com cor e escurecimento; cada cartão desenha o trecho
+  que fica atrás dele. Nada é recalculado por quadro, só quando um ajuste muda.
+- **Fotos** (`WallpaperRepository`): o seletor de fotos do sistema dispensa permissão; a foto é
+  copiada para `files/wallpapers` (lado maior até 2560 px, orientação EXIF aplicada), então não
+  depende de continuar na galeria. A câmera grava num arquivo temporário via `FileProvider`
+  (só a pasta `cache/capture`). Nomes de arquivo são validados (nada de caminhos arbitrários).
+- **Troca por horário** recalcula o fundo a cada minuto com `derivedStateOf`: a tela só recompõe
+  quando o fundo realmente muda.
 
 ## Permissões
 

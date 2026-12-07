@@ -50,8 +50,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +76,7 @@ import br.smarthome.launcher.data.SystemScreen
 import br.smarthome.launcher.data.SystemScreens
 import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
+import br.smarthome.launcher.designsystem.WallpaperBackground
 import br.smarthome.launcher.designsystem.launcherBackground
 import br.smarthome.launcher.feature.launcher.controls.EntityControlsSheet
 import br.smarthome.launcher.feature.launcher.drawer.AppDrawer
@@ -91,13 +95,16 @@ import br.smarthome.launcher.feature.launcher.panels.SidePanel
 import br.smarthome.launcher.feature.launcher.panels.sidePanelTransitions
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.PageCanvas
+import br.smarthome.launcher.feature.launcher.widgets.TickPrecision
 import br.smarthome.launcher.feature.launcher.widgets.orientationOf
+import br.smarthome.launcher.feature.launcher.widgets.rememberNow
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
 import br.smarthome.launcher.model.ScreenOrientation
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeMode
+import br.smarthome.launcher.model.WallpaperKind
 import br.smarthome.launcher.model.WidgetKind
 import br.smarthome.launcher.model.WidgetSpec
 import br.smarthome.launcher.model.WidgetStyle
@@ -121,6 +128,7 @@ fun HomeScreen(
     homePressed: Flow<Unit>,
     onOpenSettings: () -> Unit,
     onOpenHomeAssistantSettings: () -> Unit,
+    onOpenWallpaperSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft by editor.draft.collectAsStateWithLifecycle()
@@ -229,6 +237,17 @@ fun HomeScreen(
     val currentPage = pages.getOrNull(pagerState.currentPage)
     val selected = currentPage?.widgets?.firstOrNull { it.id == selectedId }
 
+    // Fundo do perfil, trocando sozinho nos horários configurados. derivedStateOf: a tela só
+    // recompõe quando o fundo muda, não a cada minuto.
+    val now = rememberNow(TickPrecision.MINUTE)
+    val wallpaperSettings = (draft?.activeProfile ?: ui.profile).wallpaper
+    val wallpaper by remember(wallpaperSettings) {
+        derivedStateOf { now.value.let { wallpaperSettings.activeAt(it.hour * 60 + it.minute) } }
+    }
+    val wallpaperImage by produceState<ImageBitmap?>(null, wallpaper.kind, wallpaper.imageFile) {
+        value = wallpaper.imageFile?.takeIf { wallpaper.kind == WallpaperKind.IMAGE }?.let { viewModel.loadWallpaper(it) }
+    }
+
     val environment = remember(viewModel) {
         HomeWidgetEnvironment(viewModel, openHaSettings = { onOpenHomeAssistantSettings() }, showControls = { controlsFor = it })
     }
@@ -236,273 +255,275 @@ fun HomeScreen(
         val c = LauncherTheme.colors
         val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
         val swipeDownOpensPanel by rememberUpdatedState(ui.behavior.swipeDownQuickPanel)
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .launcherBackground(c)
-                .then(
-                    if (editing) Modifier else Modifier
-                        .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
-                        .pointerInput(Unit) {
-                            var total = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { total = 0f },
-                                onDragEnd = {
-                                    when {
-                                        total < -swipeThreshold -> drawerOpen = true
-                                        total > swipeThreshold && swipeDownOpensPanel -> quickOpen = true
-                                    }
-                                },
-                            ) { change, dy ->
-                                total += dy
-                                change.consume()
-                            }
-                        },
-                ),
-        ) {
-            val orientation = orientationOf(maxWidth, maxHeight)
-            // A página ignora o teclado (senão os widgets se reorganizariam ao digitar no editor);
-            // as barras do editor sobem com ele.
-            val canvasInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
-            val chromeInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.safeDrawing
-            HorizontalPager(
-                state = pagerState,
-                key = { pages.getOrNull(it)?.id ?: it },
-                userScrollEnabled = !editing,
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(canvasInsets),
-            ) { index ->
-                val page = pages.getOrNull(index) ?: return@HorizontalPager
-                if (editing && !preview && index == pagerState.currentPage) {
-                    EditableCanvas(
-                        page = page,
-                        selectedId = selectedId,
-                        prefs = prefs,
-                        onSelect = editor::select,
-                        onCommitFrame = { widgetId, o, frame -> editor.setFrame(page.id, widgetId, o, frame) },
-                        onOpenConfig = { editor.select(it); panel = EditorPanel.CONFIGURE },
-                    )
-                } else {
-                    PageCanvas(page)
-                }
-            }
-
-            if (!editing) {
-                Column(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (ui.behavior.showPageIndicator && pages.size > 1) {
-                        PageDots(pages.size, pagerState.currentPage)
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    if (ui.behavior.showAppDrawerHandle) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable(onClickLabel = "Abrir apps") { drawerOpen = true }
-                                .padding(horizontal = 22.dp, vertical = 6.dp),
-                        ) {
-                            Icon(Icons.Filled.KeyboardArrowUp, "Abrir apps", tint = c.textMuted.copy(alpha = 0.8f))
-                        }
-                    }
-                }
-            }
-
-            if (editing && currentPage != null) {
-                val actions = object : EditorActions {
-                    private val pageId = currentPage.id
-                    override fun done() = closeEditor()
-                    override fun undo() = editor.undo()
-                    override fun redo() = editor.redo()
-                    override fun setPreview(enabled: Boolean) {
-                        preview = enabled
-                        if (enabled) panel = EditorPanel.NONE
-                    }
-                    override fun goToPage(index: Int) {
-                        pendingPage = index.coerceIn(0, pages.lastIndex)
-                    }
-                    override fun openPanel(panel: EditorPanel) = setPanel(panel)
-                    override fun closePanel() = setPanel(EditorPanel.NONE)
-                    override fun deselect() = editor.select(null)
-                    override fun duplicate() { selected?.let { editor.duplicate(pageId, it.id) } }
-                    override fun toggleHidden() { selected?.let { editor.setHidden(pageId, it.id, !it.hidden) } }
-                    override fun bringToFront() { selected?.let { editor.bringToFront(pageId, it.id) } }
-                    override fun sendToBack() { selected?.let { editor.sendToBack(pageId, it.id) } }
-                    override fun delete() {
-                        selected?.let {
-                            editor.delete(pageId, it.id)
-                            message = EditorMessage("Widget excluído", undoable = true)
-                        }
-                    }
-                    override fun addWidget(kind: WidgetKind, entityId: String?) {
-                        editor.addWidget(pageId, kind, entityId)
-                        setPanel(EditorPanel.NONE)
-                    }
-                    override fun updateSpec(spec: WidgetSpec, key: String) { selected?.let { editor.setSpec(pageId, it.id, spec, key) } }
-                    override fun updateStyle(style: WidgetStyle, key: String) { selected?.let { editor.setStyle(pageId, it.id, style, key) } }
-                    override fun resetStyle() { selected?.let { editor.resetStyle(pageId, it.id) } }
-                    override fun addPage() {
-                        pendingPage = editor.addPage(pagerState.currentPage)
-                    }
-                    override fun renamePage(pageId: String, name: String) = editor.renamePage(pageId, name)
-                    override fun movePage(pageId: String, delta: Int) {
-                        val from = pages.indexOfFirst { it.id == pageId }
-                        editor.movePage(pageId, delta)
-                        // A página atual acompanha o movimento.
-                        if (from == pagerState.currentPage) pendingPage = (from + delta).coerceIn(0, pages.lastIndex)
-                    }
-                    override fun removePage(pageId: String) {
-                        editor.removePage(pageId)
-                        message = EditorMessage("Página excluída", undoable = true)
-                    }
-                    override fun copyFrames(pageId: String, from: ScreenOrientation) {
-                        editor.copyFrames(pageId, from)
-                        message = EditorMessage(
-                            if (from == ScreenOrientation.PORTRAIT) "Posições copiadas para paisagem" else "Posições copiadas para retrato",
-                            undoable = true,
-                        )
-                    }
-                    override fun updatePrefs(prefs: EditorPrefs) = editor.updatePrefs(prefs)
-                    override fun messageUndo() {
-                        editor.undo()
-                        message = null
-                    }
-                    private fun setPanel(p: EditorPanel) {
-                        panel = p
-                    }
-                }
-                EditorChrome(
-                    state = EditorChromeState(
-                        pages = pages,
-                        pageIndex = pagerState.currentPage,
-                        orientation = orientation,
-                        selected = selected,
-                        history = history,
-                        prefs = prefs,
-                        panel = panel,
-                        preview = preview,
-                        message = message,
+        WallpaperBackground(wallpaper, wallpaperImage, Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (editing) Modifier else Modifier
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
+                            .pointerInput(Unit) {
+                                var total = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = { total = 0f },
+                                    onDragEnd = {
+                                        when {
+                                            total < -swipeThreshold -> drawerOpen = true
+                                            total > swipeThreshold && swipeDownOpensPanel -> quickOpen = true
+                                        }
+                                    },
+                                ) { change, dy ->
+                                    total += dy
+                                    change.consume()
+                                }
+                            },
                     ),
-                    actions = actions,
-                    modifier = Modifier.windowInsetsPadding(chromeInsets),
-                )
-            }
-
-            if (!editing && sideHandle.enabled && !drawerOpen && !sideOpen) {
-                SideHandle(
-                    sideHandle,
-                    onTap = { runHandleAction(sideHandle.tapAction) },
-                    onLongPress = { runHandleAction(sideHandle.longPressAction) },
-                    onPull = { sideOpen = true },
-                    onMove = { position -> viewModel.updateSideHandle { it.withPosition(position) } },
-                    modifier = Modifier.windowInsetsPadding(canvasInsets),
-                )
-            }
-
-            AnimatedVisibility(quickOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
-                val ha by viewModel.haState.collectAsStateWithLifecycle()
-                val network by viewModel.network.collectAsStateWithLifecycle()
-                val wifi by viewModel.wifi.collectAsStateWithLifecycle()
-                val bluetooth by viewModel.bluetooth.collectAsStateWithLifecycle()
-                val battery by viewModel.battery.collectAsStateWithLifecycle()
-                val powerSave by viewModel.powerSave.collectAsStateWithLifecycle()
-                val systemBrightness by viewModel.systemBrightnessState.collectAsStateWithLifecycle()
-                // A permissão de brilho do sistema é concedida fora do app: relê ao voltar.
-                var canWrite by remember { mutableStateOf(viewModel.canWriteSystemBrightness()) }
-                LifecycleResumeEffect(Unit) {
-                    canWrite = viewModel.canWriteSystemBrightness()
-                    onPauseOrDispose { }
-                }
-                val addresses = remember(network) { viewModel.localAddresses() }
-                val storage = remember { viewModel.storage() }
-                val panelState = QuickPanelState(
-                    ha = ha, network = network, wifi = wifi, bluetooth = bluetooth, battery = battery, powerSave = powerSave,
-                    display = appSettings?.display ?: DisplaySettings(), systemBrightness = systemBrightness,
-                    canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
-                    themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
-                )
-                val actions = remember(viewModel) {
-                    object : QuickPanelActions {
-                        override fun close() { quickOpen = false }
-                        override fun reconnectHomeAssistant() = viewModel.reconnectHomeAssistant()
-                        override fun openHomeAssistantSettings() { quickOpen = false; onOpenHomeAssistantSettings() }
-                        override fun openSystem(screen: SystemScreen) { SystemScreens.open(context, screen) }
-                        override fun previewBrightness(level: Float) = viewModel.previewBrightness(level)
-                        override fun commitBrightness(level: Float) = viewModel.commitBrightness(level)
-                        override fun automaticBrightness() = viewModel.automaticBrightness()
-                        override fun setSystemWideBrightness(enabled: Boolean) = viewModel.setSystemWideBrightness(enabled)
-                        override fun setNightMode(enabled: Boolean) = viewModel.setNightMode(enabled)
-                        override fun setKeepScreenOn(enabled: Boolean) = viewModel.setKeepScreenOn(enabled)
-                        override fun setThemeMode(mode: ThemeMode) = viewModel.setThemeMode(mode)
-                        override fun editHome() { quickOpen = false; controlsFor = null; editor.enter() }
-                        override fun openSettings() { quickOpen = false; onOpenSettings() }
-                    }
-                }
-                QuickPanel(
-                    panelState, actions,
-                    sheetModifier = Modifier.animateEnterExit(enter = slideInVertically { -it }, exit = slideOutVertically { -it }),
-                )
-            }
-
-            AnimatedVisibility(sideOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
-                val apps by viewModel.apps.collectAsStateWithLifecycle()
-                val (enter, exit) = remember(sideHandle.side, sideHandle.animation, sideHandle.position) { sidePanelTransitions(sideHandle) }
-                SidePanel(
-                    sideHandle, apps, viewModel::loadIcon,
-                    onLaunchApp = { if (viewModel.launch(it, null)) sideOpen = false },
-                    onUpdate = viewModel::updateSideHandle,
-                    onClose = { sideOpen = false },
-                    sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
-                )
-            }
-
-            AnimatedVisibility(controlsFor != null && !editing, enter = fadeIn(), exit = fadeOut()) {
-                // Mantém o último id durante a animação de saída.
-                var lastId by remember { mutableStateOf("") }
-                controlsFor?.let { lastId = it }
-                if (lastId.isNotEmpty()) EntityControlsSheet(lastId, onDismiss = { controlsFor = null })
-            }
-
-            if (!editing) {
-                toast?.let { text ->
-                    GlassSurface(
-                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 64.dp)
-                            .widthIn(max = 520.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        backgroundAlpha = 0.95f,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                    ) {
-                        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.text)
-                    }
-                }
-            }
-
-            AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
-                HomeMenu(
-                    onDismiss = { menuOpen = false },
-                    onApps = { menuOpen = false; drawerOpen = true },
-                    onEdit = { menuOpen = false; controlsFor = null; editor.enter() },
-                    onQuickPanel = { menuOpen = false; quickOpen = true },
-                    onShortcuts = { menuOpen = false; sideOpen = true },
-                    onSettings = { menuOpen = false; onOpenSettings() },
-                )
-            }
-
-            AnimatedVisibility(
-                drawerOpen,
-                enter = slideInVertically { it / 4 } + fadeIn(),
-                exit = slideOutVertically { it / 4 } + fadeOut(),
             ) {
-                val apps by viewModel.apps.collectAsStateWithLifecycle()
-                AppDrawer(
-                    apps = apps,
-                    loadIcon = viewModel::loadIcon,
-                    onLaunch = viewModel::launch,
-                    onAppInfo = viewModel::openAppInfo,
-                    onUninstall = viewModel::uninstall,
-                    onOpenSettings = { drawerOpen = false; onOpenSettings() },
-                    onClose = { drawerOpen = false },
-                )
+                val orientation = orientationOf(maxWidth, maxHeight)
+                // A página ignora o teclado (senão os widgets se reorganizariam ao digitar no editor);
+                // as barras do editor sobem com ele.
+                val canvasInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                val chromeInsets = if (ui.behavior.immersive) WindowInsets(0) else WindowInsets.safeDrawing
+                HorizontalPager(
+                    state = pagerState,
+                    key = { pages.getOrNull(it)?.id ?: it },
+                    userScrollEnabled = !editing,
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(canvasInsets),
+                ) { index ->
+                    val page = pages.getOrNull(index) ?: return@HorizontalPager
+                    if (editing && !preview && index == pagerState.currentPage) {
+                        EditableCanvas(
+                            page = page,
+                            selectedId = selectedId,
+                            prefs = prefs,
+                            onSelect = editor::select,
+                            onCommitFrame = { widgetId, o, frame -> editor.setFrame(page.id, widgetId, o, frame) },
+                            onOpenConfig = { editor.select(it); panel = EditorPanel.CONFIGURE },
+                        )
+                    } else {
+                        PageCanvas(page)
+                    }
+                }
+
+                if (!editing) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (ui.behavior.showPageIndicator && pages.size > 1) {
+                            PageDots(pages.size, pagerState.currentPage)
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        if (ui.behavior.showAppDrawerHandle) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable(onClickLabel = "Abrir apps") { drawerOpen = true }
+                                    .padding(horizontal = 22.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Filled.KeyboardArrowUp, "Abrir apps", tint = c.textMuted.copy(alpha = 0.8f))
+                            }
+                        }
+                    }
+                }
+
+                if (editing && currentPage != null) {
+                    val actions = object : EditorActions {
+                        private val pageId = currentPage.id
+                        override fun done() = closeEditor()
+                        override fun undo() = editor.undo()
+                        override fun redo() = editor.redo()
+                        override fun setPreview(enabled: Boolean) {
+                            preview = enabled
+                            if (enabled) panel = EditorPanel.NONE
+                        }
+                        override fun goToPage(index: Int) {
+                            pendingPage = index.coerceIn(0, pages.lastIndex)
+                        }
+                        override fun openPanel(panel: EditorPanel) = setPanel(panel)
+                        override fun closePanel() = setPanel(EditorPanel.NONE)
+                        override fun deselect() = editor.select(null)
+                        override fun duplicate() { selected?.let { editor.duplicate(pageId, it.id) } }
+                        override fun toggleHidden() { selected?.let { editor.setHidden(pageId, it.id, !it.hidden) } }
+                        override fun bringToFront() { selected?.let { editor.bringToFront(pageId, it.id) } }
+                        override fun sendToBack() { selected?.let { editor.sendToBack(pageId, it.id) } }
+                        override fun delete() {
+                            selected?.let {
+                                editor.delete(pageId, it.id)
+                                message = EditorMessage("Widget excluído", undoable = true)
+                            }
+                        }
+                        override fun addWidget(kind: WidgetKind, entityId: String?) {
+                            editor.addWidget(pageId, kind, entityId)
+                            setPanel(EditorPanel.NONE)
+                        }
+                        override fun updateSpec(spec: WidgetSpec, key: String) { selected?.let { editor.setSpec(pageId, it.id, spec, key) } }
+                        override fun updateStyle(style: WidgetStyle, key: String) { selected?.let { editor.setStyle(pageId, it.id, style, key) } }
+                        override fun resetStyle() { selected?.let { editor.resetStyle(pageId, it.id) } }
+                        override fun addPage() {
+                            pendingPage = editor.addPage(pagerState.currentPage)
+                        }
+                        override fun renamePage(pageId: String, name: String) = editor.renamePage(pageId, name)
+                        override fun movePage(pageId: String, delta: Int) {
+                            val from = pages.indexOfFirst { it.id == pageId }
+                            editor.movePage(pageId, delta)
+                            // A página atual acompanha o movimento.
+                            if (from == pagerState.currentPage) pendingPage = (from + delta).coerceIn(0, pages.lastIndex)
+                        }
+                        override fun removePage(pageId: String) {
+                            editor.removePage(pageId)
+                            message = EditorMessage("Página excluída", undoable = true)
+                        }
+                        override fun copyFrames(pageId: String, from: ScreenOrientation) {
+                            editor.copyFrames(pageId, from)
+                            message = EditorMessage(
+                                if (from == ScreenOrientation.PORTRAIT) "Posições copiadas para paisagem" else "Posições copiadas para retrato",
+                                undoable = true,
+                            )
+                        }
+                        override fun updatePrefs(prefs: EditorPrefs) = editor.updatePrefs(prefs)
+                        override fun messageUndo() {
+                            editor.undo()
+                            message = null
+                        }
+                        private fun setPanel(p: EditorPanel) {
+                            panel = p
+                        }
+                    }
+                    EditorChrome(
+                        state = EditorChromeState(
+                            pages = pages,
+                            pageIndex = pagerState.currentPage,
+                            orientation = orientation,
+                            selected = selected,
+                            history = history,
+                            prefs = prefs,
+                            panel = panel,
+                            preview = preview,
+                            message = message,
+                        ),
+                        actions = actions,
+                        modifier = Modifier.windowInsetsPadding(chromeInsets),
+                    )
+                }
+
+                if (!editing && sideHandle.enabled && !drawerOpen && !sideOpen) {
+                    SideHandle(
+                        sideHandle,
+                        onTap = { runHandleAction(sideHandle.tapAction) },
+                        onLongPress = { runHandleAction(sideHandle.longPressAction) },
+                        onPull = { sideOpen = true },
+                        onMove = { position -> viewModel.updateSideHandle { it.withPosition(position) } },
+                        modifier = Modifier.windowInsetsPadding(canvasInsets),
+                    )
+                }
+
+                AnimatedVisibility(quickOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
+                    val ha by viewModel.haState.collectAsStateWithLifecycle()
+                    val network by viewModel.network.collectAsStateWithLifecycle()
+                    val wifi by viewModel.wifi.collectAsStateWithLifecycle()
+                    val bluetooth by viewModel.bluetooth.collectAsStateWithLifecycle()
+                    val battery by viewModel.battery.collectAsStateWithLifecycle()
+                    val powerSave by viewModel.powerSave.collectAsStateWithLifecycle()
+                    val systemBrightness by viewModel.systemBrightnessState.collectAsStateWithLifecycle()
+                    // A permissão de brilho do sistema é concedida fora do app: relê ao voltar.
+                    var canWrite by remember { mutableStateOf(viewModel.canWriteSystemBrightness()) }
+                    LifecycleResumeEffect(Unit) {
+                        canWrite = viewModel.canWriteSystemBrightness()
+                        onPauseOrDispose { }
+                    }
+                    val addresses = remember(network) { viewModel.localAddresses() }
+                    val storage = remember { viewModel.storage() }
+                    val panelState = QuickPanelState(
+                        ha = ha, network = network, wifi = wifi, bluetooth = bluetooth, battery = battery, powerSave = powerSave,
+                        display = appSettings?.display ?: DisplaySettings(), systemBrightness = systemBrightness,
+                        canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
+                        themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
+                    )
+                    val actions = remember(viewModel) {
+                        object : QuickPanelActions {
+                            override fun close() { quickOpen = false }
+                            override fun reconnectHomeAssistant() = viewModel.reconnectHomeAssistant()
+                            override fun openHomeAssistantSettings() { quickOpen = false; onOpenHomeAssistantSettings() }
+                            override fun openSystem(screen: SystemScreen) { SystemScreens.open(context, screen) }
+                            override fun previewBrightness(level: Float) = viewModel.previewBrightness(level)
+                            override fun commitBrightness(level: Float) = viewModel.commitBrightness(level)
+                            override fun automaticBrightness() = viewModel.automaticBrightness()
+                            override fun setSystemWideBrightness(enabled: Boolean) = viewModel.setSystemWideBrightness(enabled)
+                            override fun setNightMode(enabled: Boolean) = viewModel.setNightMode(enabled)
+                            override fun setKeepScreenOn(enabled: Boolean) = viewModel.setKeepScreenOn(enabled)
+                            override fun setThemeMode(mode: ThemeMode) = viewModel.setThemeMode(mode)
+                            override fun editHome() { quickOpen = false; controlsFor = null; editor.enter() }
+                            override fun openSettings() { quickOpen = false; onOpenSettings() }
+                        override fun openWallpaper() { quickOpen = false; onOpenWallpaperSettings() }
+                        }
+                    }
+                    QuickPanel(
+                        panelState, actions,
+                        sheetModifier = Modifier.animateEnterExit(enter = slideInVertically { -it }, exit = slideOutVertically { -it }),
+                    )
+                }
+
+                AnimatedVisibility(sideOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
+                    val apps by viewModel.apps.collectAsStateWithLifecycle()
+                    val (enter, exit) = remember(sideHandle.side, sideHandle.animation, sideHandle.position) { sidePanelTransitions(sideHandle) }
+                    SidePanel(
+                        sideHandle, apps, viewModel::loadIcon,
+                        onLaunchApp = { if (viewModel.launch(it, null)) sideOpen = false },
+                        onUpdate = viewModel::updateSideHandle,
+                        onClose = { sideOpen = false },
+                        sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
+                    )
+                }
+
+                AnimatedVisibility(controlsFor != null && !editing, enter = fadeIn(), exit = fadeOut()) {
+                    // Mantém o último id durante a animação de saída.
+                    var lastId by remember { mutableStateOf("") }
+                    controlsFor?.let { lastId = it }
+                    if (lastId.isNotEmpty()) EntityControlsSheet(lastId, onDismiss = { controlsFor = null })
+                }
+
+                if (!editing) {
+                    toast?.let { text ->
+                        GlassSurface(
+                            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 64.dp)
+                                .widthIn(max = 520.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            backgroundAlpha = 0.95f,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            Text(text, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                        }
+                    }
+                }
+
+                AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
+                    HomeMenu(
+                        onDismiss = { menuOpen = false },
+                        onApps = { menuOpen = false; drawerOpen = true },
+                        onEdit = { menuOpen = false; controlsFor = null; editor.enter() },
+                        onQuickPanel = { menuOpen = false; quickOpen = true },
+                        onShortcuts = { menuOpen = false; sideOpen = true },
+                        onSettings = { menuOpen = false; onOpenSettings() },
+                    )
+                }
+
+                AnimatedVisibility(
+                    drawerOpen,
+                    enter = slideInVertically { it / 4 } + fadeIn(),
+                    exit = slideOutVertically { it / 4 } + fadeOut(),
+                ) {
+                    val apps by viewModel.apps.collectAsStateWithLifecycle()
+                    AppDrawer(
+                        apps = apps,
+                        loadIcon = viewModel::loadIcon,
+                        onLaunch = viewModel::launch,
+                        onAppInfo = viewModel::openAppInfo,
+                        onUninstall = viewModel::uninstall,
+                        onOpenSettings = { drawerOpen = false; onOpenSettings() },
+                        onClose = { drawerOpen = false },
+                    )
+                }
             }
         }
     }

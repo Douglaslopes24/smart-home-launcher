@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pasta temporária onde o app de câmera grava a foto escolhida para papel de parede. -->
+<paths>
+    <cache-path name="capture" path="capture/" />
+</paths>

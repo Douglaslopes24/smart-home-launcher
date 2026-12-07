@@ -20,6 +20,8 @@ dependencies {
     api(project(":core:homeassistant"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
+    // Orientação EXIF de fotos (inclusive HEIF/WebP), com correções que o framework antigo não tem.
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.datastore)
     api(libs.okhttp)
     testImplementation(libs.junit)

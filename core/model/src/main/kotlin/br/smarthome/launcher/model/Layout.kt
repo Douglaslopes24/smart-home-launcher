@@ -26,6 +26,8 @@ data class Profile(
     val name: String,
     val pages: List<Page>,
     val theme: ThemeSettings = ThemeSettings(),
+    /** Cada perfil tem seus fundos (e suas trocas por horário). */
+    val wallpaper: WallpaperSettings = WallpaperSettings(),
 )
 
 @Serializable

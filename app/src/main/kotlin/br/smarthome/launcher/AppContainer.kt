@@ -9,6 +9,7 @@ import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.SecretStore
 import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.data.SystemBrightness
+import br.smarthome.launcher.data.WallpaperRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,4 +32,5 @@ class AppContainer(context: Context) {
     val homeAssistant = HomeAssistantRepository(appScope, settingsRepository, networkMonitor, secretStore)
     val deviceStatus = DeviceStatusMonitor(appContext, appScope)
     val systemBrightness = SystemBrightness(appContext)
+    val wallpapers = WallpaperRepository(appContext)
 }

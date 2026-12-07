@@ -77,11 +77,17 @@ na interface — nada de botões sem ação).
       aparência (aba, linha, ícone), animação do painel, ações ao tocar e ao segurar
 - [x] Painel de atalhos: entidades do HA (com o widget do seu tipo: luz, ar, cena, mídia…) e apps;
       adicionar, reordenar e remover dentro do próprio painel
-- [ ] Papel de parede no painel rápido — entra com a etapa do papel de parede
+- [x] Papel de parede no painel rápido (entregue na etapa 6)
 
-## Etapa 6 — Papel de parede
-- [ ] Galeria (seletor de fotos), fundos do app, enquadramento, desfoque, brilho, contraste
-- [ ] Sobreposição escura, vidro real nos cartões, troca por horário, por perfil
+## Etapa 6 — Papel de parede ✅
+- [x] Foto da galeria (seletor de fotos do sistema, sem permissão de armazenamento) ou tirada na
+      hora com o app de câmera; copiada reduzida e na orientação certa para o armazenamento do app
+- [x] 8 fundos desenhados pelo app (escalam para qualquer tela)
+- [x] Enquadramento (arrastar e pinçar na prévia, zoom até 4×), desfoque, brilho, contraste e
+      sobreposição escura, com prévia ao vivo e gravação automática
+- [x] Vidro real nos cartões: cada cartão mostra o trecho desfocado do fundo que está atrás dele
+- [x] Fundo por perfil e troca por horário (intervalos, inclusive atravessando a meia-noite)
+- [x] Fotos que deixaram de ser usadas são apagadas ao sair da central
 
 ## Etapa 7 — Alertas
 - [ ] Alertas do Home Assistant na tela (título, mensagem, imagem, câmera, som, prioridade, botões)

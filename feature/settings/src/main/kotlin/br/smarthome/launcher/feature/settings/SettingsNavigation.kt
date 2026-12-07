@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +25,13 @@ import br.smarthome.launcher.designsystem.SettingsRow
 import br.smarthome.launcher.feature.settings.ha.EntitiesScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
+import br.smarthome.launcher.feature.settings.wallpaper.WallpaperScreen
+import br.smarthome.launcher.feature.settings.wallpaper.WallpaperViewModel
 
 /** Seções da central de configurações. Só entram aqui seções já funcionais. */
 enum class SettingsSection(val title: String, val subtitle: String, val icon: ImageVector) {
     APPEARANCE("Aparência", "Tema, cor de destaque, fontes e cartões", Icons.Filled.Palette),
+    WALLPAPER("Papel de parede", "Fotos, fundos do app, desfoque, brilho e troca por horário", Icons.Filled.Wallpaper),
     HOME_ASSISTANT("Home Assistant", "Servidor, token, estado da conexão e entidades", Icons.Filled.Hub),
     LAUNCHER("Launcher", "Launcher padrão, tela cheia, orientação", Icons.Filled.Home),
     ABOUT("Informações do app", "Versão, aparelho e licença", Icons.Filled.Info),
@@ -41,6 +45,7 @@ enum class SettingsSection(val title: String, val subtitle: String, val icon: Im
 fun SettingsRoute(
     viewModel: SettingsViewModel,
     haViewModel: HomeAssistantSettingsViewModel,
+    wallpaperViewModel: WallpaperViewModel,
     initialSection: SettingsSection?,
     onExit: () -> Unit,
 ) {
@@ -64,6 +69,7 @@ fun SettingsRoute(
         when (current) {
             null -> SettingsHome(onSelect = { section = it }, onBack = onExit)
             SettingsSection.APPEARANCE -> AppearanceScreen(viewModel, back)
+            SettingsSection.WALLPAPER -> WallpaperScreen(wallpaperViewModel, back)
             SettingsSection.HOME_ASSISTANT -> if (showEntities) {
                 EntitiesScreen(haViewModel, onBack = { showEntities = false })
             } else {

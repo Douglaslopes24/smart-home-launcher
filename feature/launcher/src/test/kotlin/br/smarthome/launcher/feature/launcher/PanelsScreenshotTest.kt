@@ -73,6 +73,7 @@ class PanelsScreenshotTest {
         override fun setThemeMode(mode: ThemeMode) {}
         override fun editHome() {}
         override fun openSettings() {}
+        override fun openWallpaper() {}
     }
 
     private fun state(

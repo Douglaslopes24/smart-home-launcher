@@ -1,22 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Home Assistant. Tráfego HTTP é permitido porque o endereço local costuma ser
-         http://IP:8123 na rede de casa; a tela de configuração alerta quando um endereço
-         remoto não usa HTTPS. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Abre o diálogo de desinstalação do sistema a partir da gaveta de apps. -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- Painel rápido: saber se Wi-Fi e Bluetooth estão ligados. Permissões normais (sem pedido
-         ao usuário); a BLUETOOTH só é exigida até o Android 11. Ligar/desligar continua sendo
-         feito nas telas do sistema, que é o que o Android permite a apps comuns. -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <!-- Opcional: só vale se o usuário conceder em "Modificar configurações do sistema",
-         para o controle de brilho do painel alterar o brilho do aparelho todo. -->
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- As permissões estão em core/data/src/main/AndroidManifest.xml, junto do código que as usa
+         (o Android junta tudo no manifesto final do app). -->
 
     <!-- Visibilidade dos apps abríveis (Android 11+), necessária a qualquer launcher. -->
     <queries>
@@ -37,6 +23,17 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.SmartHome">
+
+        <!-- Só para o app de câmera gravar a foto do papel de parede (arquivo temporário). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

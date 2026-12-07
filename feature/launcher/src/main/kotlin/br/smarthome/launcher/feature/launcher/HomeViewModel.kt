@@ -2,6 +2,8 @@ package br.smarthome.launcher.feature.launcher
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.smarthome.launcher.data.AppEntry
@@ -18,6 +20,7 @@ import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.data.StorageStatus
 import br.smarthome.launcher.data.SystemBrightness
 import br.smarthome.launcher.data.SystemBrightnessState
+import br.smarthome.launcher.data.WallpaperRepository
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
@@ -59,6 +62,7 @@ class HomeViewModel(
     private val homeAssistant: HomeAssistantRepository,
     private val deviceStatus: DeviceStatusMonitor,
     private val systemBrightness: SystemBrightness,
+    private val wallpapers: WallpaperRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -155,6 +159,8 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), systemBrightness.read())
 
     fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
+
+    suspend fun loadWallpaper(name: String): ImageBitmap? = wallpapers.load(name)?.asImageBitmap()
 
     private val _brightnessPreview = MutableStateFlow<Float?>(null)
 

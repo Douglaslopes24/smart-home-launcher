@@ -26,6 +26,9 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Data**, **estado da rede e da conexão com o HA** e rótulos de texto.
 - **Temas:** grafite, preto absoluto (OLED), claro e personalizado; cor de destaque, fonte,
   opacidade e arredondamento dos cartões.
+- **Papel de parede:** foto da galeria ou da câmera, ou um dos fundos do app; enquadramento,
+  desfoque, brilho, contraste e escurecimento; troca automática por horário. Os cartões ganham
+  vidro fosco de verdade sobre o fundo.
 - **Painel rápido** (deslize para baixo): conexão com o Home Assistant e "Tentar agora", brilho,
   internet, Wi-Fi, Bluetooth, modo noturno, economia de energia, tela sempre ligada, tema e dados
   do aparelho.
