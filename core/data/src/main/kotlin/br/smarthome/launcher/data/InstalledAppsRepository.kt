@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.os.UserManager
 import android.util.Log
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
@@ -32,6 +33,8 @@ data class AppEntry(
     val user: UserHandle,
     /** true para apps do perfil de trabalho. */
     val isWorkProfile: Boolean,
+    /** Número de série do perfil — estável entre reinicializações, ao contrário do UserHandle. */
+    val userSerial: Long = 0,
 ) {
     val packageName: String get() = component.packageName
     val key: String get() = component.flattenToShortString() + "#" + user.hashCode()
@@ -44,6 +47,7 @@ data class AppEntry(
 class InstalledAppsRepository(private val context: Context, private val scope: CoroutineScope) {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val userManager = context.getSystemService(UserManager::class.java)
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
 
@@ -83,9 +87,10 @@ class InstalledAppsRepository(private val context: Context, private val scope: C
         synchronized(infos) {
             infos.clear()
             for (user in launcherApps.profiles) {
+                val serial = runCatching { userManager.getSerialNumberForUser(user) }.getOrDefault(0L)
                 for (info in launcherApps.getActivityList(null, user)) {
                     if (info.componentName.packageName == own) continue
-                    val entry = AppEntry(info.label.toString(), info.componentName, user, user != mainUser)
+                    val entry = AppEntry(info.label.toString(), info.componentName, user, user != mainUser, serial)
                     infos[entry.key] = info
                     list += entry
                 }
@@ -131,6 +136,11 @@ class InstalledAppsRepository(private val context: Context, private val scope: C
     } catch (e: ActivityNotFoundException) {
         false
     }
+
+    /** App de um atalho salvo; null se foi desinstalado ou o perfil sumiu. */
+    fun find(packageName: String, className: String, userSerial: Long): AppEntry? =
+        _apps.value.firstOrNull { it.packageName == packageName && it.component.className == className && it.userSerial == userSerial }
+            ?: _apps.value.firstOrNull { it.packageName == packageName && it.userSerial == userSerial }
 
     fun find(packageName: String, className: String?): AppEntry? =
         _apps.value.firstOrNull { it.packageName == packageName && (className == null || it.component.className == className) }

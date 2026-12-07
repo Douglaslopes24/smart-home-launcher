@@ -65,9 +65,19 @@ na interface — nada de botões sem ação).
 - [ ] Capa do que está tocando no widget de mídia — vem com a etapa de câmeras, que traz o
       carregamento autenticado de imagens do HA
 
-## Etapa 5 — Painéis
-- [ ] Painel deslizante superior (brilho, tema, papel de parede, conexão HA, rede, aparelho)
-- [ ] Controle flutuante lateral configurável com painel de atalhos
+## Etapa 5 — Painéis ✅
+- [x] Painel rápido ao deslizar para baixo (ou pelo menu): conexão com o Home Assistant (verde,
+      animado ao conectar, amarelo/vermelho desconectado, "Tentar agora"), brilho com prévia ao
+      arrastar, internet, Wi-Fi, Bluetooth, modo noturno, economia de energia, tela sempre ligada,
+      tema, dados do aparelho (modelo, Android, bateria, armazenamento, IP), editar tela e configurações
+- [x] Brilho da central (só a janela, sem permissão) ou do aparelho todo (com a permissão
+      "Modificar configurações do sistema"), com volta ao automático
+- [x] Modo noturno da central: preto absoluto e brilho próprio, sem perder o tema escolhido
+- [x] Seta lateral: lado, posição (arrastando pela borda ou no controle), tamanho, opacidade,
+      aparência (aba, linha, ícone), animação do painel, ações ao tocar e ao segurar
+- [x] Painel de atalhos: entidades do HA (com o widget do seu tipo: luz, ar, cena, mídia…) e apps;
+      adicionar, reordenar e remover dentro do próprio painel
+- [ ] Papel de parede no painel rápido — entra com a etapa do papel de parede
 
 ## Etapa 6 — Papel de parede
 - [ ] Galeria (seletor de fotos), fundos do app, enquadramento, desfoque, brilho, contraste

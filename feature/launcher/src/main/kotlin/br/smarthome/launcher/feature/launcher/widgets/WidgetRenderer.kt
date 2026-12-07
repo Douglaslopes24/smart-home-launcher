@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -17,20 +17,21 @@ import br.smarthome.launcher.model.ActionSpec
 import br.smarthome.launcher.model.AlarmSpec
 import br.smarthome.launcher.model.ClimateSpec
 import br.smarthome.launcher.model.ClockSpec
-import br.smarthome.launcher.model.CoverSpec
-import br.smarthome.launcher.model.LightSpec
-import br.smarthome.launcher.model.MediaSpec
-import br.smarthome.launcher.model.SensorSpec
-import br.smarthome.launcher.model.ToggleSpec
-import br.smarthome.launcher.model.WeatherSpec
 import br.smarthome.launcher.model.ConnectivitySpec
+import br.smarthome.launcher.model.CoverSpec
 import br.smarthome.launcher.model.DateSpec
 import br.smarthome.launcher.model.Frame
+import br.smarthome.launcher.model.LightSpec
+import br.smarthome.launcher.model.MediaSpec
 import br.smarthome.launcher.model.Page
 import br.smarthome.launcher.model.ScreenOrientation
+import br.smarthome.launcher.model.SensorSpec
 import br.smarthome.launcher.model.TextSpec
+import br.smarthome.launcher.model.ToggleSpec
+import br.smarthome.launcher.model.WeatherSpec
 import br.smarthome.launcher.model.Widget
 import br.smarthome.launcher.model.WidgetSpec
+import br.smarthome.launcher.model.WidgetStyle
 
 /** Conteúdo de um widget conforme o tipo. */
 @Composable
@@ -53,10 +54,24 @@ fun WidgetBody(spec: WidgetSpec) {
 }
 
 @Composable
-fun WidgetView(widget: Widget, modifier: Modifier = Modifier) {
+fun WidgetView(widget: Widget, modifier: Modifier = Modifier) = SpecView(widget.spec, widget.style, modifier)
+
+/** Um widget fora de uma página (ex.: no painel de atalhos), com o cartão inteiro tocável. */
+@Composable
+fun SpecView(spec: WidgetSpec, style: WidgetStyle, modifier: Modifier = Modifier) {
     val tapTarget = remember { WidgetTapTarget() }
     CompositionLocalProvider(LocalTapTarget provides tapTarget) {
-        WidgetContainer(widget.style, modifier.tapTarget(tapTarget)) { WidgetBody(widget.spec) }
+        WidgetContainer(style, modifier.tapTarget(tapTarget)) { WidgetBody(spec) }
+    }
+}
+
+/** Cartão no estilo dos widgets com conteúdo livre e toque no cartão inteiro. */
+@Composable
+fun TapCard(style: WidgetStyle, onTap: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val tapTarget = remember { WidgetTapTarget() }
+    CompositionLocalProvider(LocalTapTarget provides tapTarget) {
+        WidgetTap(onTap)
+        WidgetContainer(style, modifier.tapTarget(tapTarget)) { content() }
     }
 }
 

@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,11 +62,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.smarthome.launcher.data.SystemScreen
+import br.smarthome.launcher.data.SystemScreens
 import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.launcherBackground
@@ -76,11 +83,21 @@ import br.smarthome.launcher.feature.launcher.editor.EditorChromeState
 import br.smarthome.launcher.feature.launcher.editor.EditorMessage
 import br.smarthome.launcher.feature.launcher.editor.EditorPanel
 import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
+import br.smarthome.launcher.feature.launcher.panels.QuickPanel
+import br.smarthome.launcher.feature.launcher.panels.QuickPanelActions
+import br.smarthome.launcher.feature.launcher.panels.QuickPanelState
+import br.smarthome.launcher.feature.launcher.panels.SideHandle
+import br.smarthome.launcher.feature.launcher.panels.SidePanel
+import br.smarthome.launcher.feature.launcher.panels.sidePanelTransitions
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.PageCanvas
 import br.smarthome.launcher.feature.launcher.widgets.orientationOf
+import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
+import br.smarthome.launcher.model.HandleAction
 import br.smarthome.launcher.model.ScreenOrientation
+import br.smarthome.launcher.model.SideHandleSettings
+import br.smarthome.launcher.model.ThemeMode
 import br.smarthome.launcher.model.WidgetKind
 import br.smarthome.launcher.model.WidgetSpec
 import br.smarthome.launcher.model.WidgetStyle
@@ -127,6 +144,11 @@ fun HomeScreen(
     var message by remember { mutableStateOf<EditorMessage?>(null) }
     var pendingPage by remember { mutableStateOf<Int?>(null) }
     var controlsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var quickOpen by rememberSaveable { mutableStateOf(false) }
+    var sideOpen by rememberSaveable { mutableStateOf(false) }
+    val appSettings by viewModel.settings.collectAsStateWithLifecycle()
+    val sideHandle = appSettings?.sideHandle ?: SideHandleSettings()
+    val context = LocalContext.current
     var toast by remember { mutableStateOf<String?>(null) }
 
     fun closeEditor() {
@@ -143,18 +165,34 @@ fun HomeScreen(
                 return@collect
             }
             // Botão Home com o launcher já aberto: fecha o que estiver por cima e volta à 1ª página.
-            if (!drawerOpen && !menuOpen && controlsFor == null) scope.launch { pagerState.animateScrollToPage(0) }
+            val somethingOpen = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen
+            if (!somethingOpen) scope.launch { pagerState.animateScrollToPage(0) }
             drawerOpen = false
             menuOpen = false
             controlsFor = null
+            quickOpen = false
+            sideOpen = false
         }
     }
     // Saiu do app no meio da edição: grava já, sem esperar o salvamento automático.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.flush() }
-    BackHandler(enabled = drawerOpen || menuOpen || controlsFor != null) {
-        drawerOpen = false
-        menuOpen = false
-        controlsFor = null
+    // Voltar fecha o que estiver por cima, um de cada vez (o mais alto primeiro).
+    BackHandler(enabled = drawerOpen || menuOpen || controlsFor != null || quickOpen || sideOpen) {
+        when {
+            controlsFor != null -> controlsFor = null
+            menuOpen -> menuOpen = false
+            drawerOpen -> drawerOpen = false
+            sideOpen -> sideOpen = false
+            else -> quickOpen = false
+        }
+    }
+    fun runHandleAction(action: HandleAction) {
+        when (action) {
+            HandleAction.SHORTCUTS -> sideOpen = true
+            HandleAction.QUICK_PANEL -> quickOpen = true
+            HandleAction.APPS -> drawerOpen = true
+            HandleAction.NONE -> Unit
+        }
     }
     // Falhas ao acionar dispositivos aparecem num aviso curto.
     LaunchedEffect(viewModel) { viewModel.messages.collect { toast = it } }
@@ -197,6 +235,7 @@ fun HomeScreen(
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
         val c = LauncherTheme.colors
         val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
+        val swipeDownOpensPanel by rememberUpdatedState(ui.behavior.swipeDownQuickPanel)
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -208,7 +247,12 @@ fun HomeScreen(
                             var total = 0f
                             detectVerticalDragGestures(
                                 onDragStart = { total = 0f },
-                                onDragEnd = { if (total < -swipeThreshold) drawerOpen = true },
+                                onDragEnd = {
+                                    when {
+                                        total < -swipeThreshold -> drawerOpen = true
+                                        total > swipeThreshold && swipeDownOpensPanel -> quickOpen = true
+                                    }
+                                },
                             ) { change, dy ->
                                 total += dy
                                 change.consume()
@@ -344,6 +388,81 @@ fun HomeScreen(
                 )
             }
 
+            if (!editing && sideHandle.enabled && !drawerOpen && !sideOpen) {
+                SideHandle(
+                    sideHandle,
+                    onTap = { runHandleAction(sideHandle.tapAction) },
+                    onLongPress = { runHandleAction(sideHandle.longPressAction) },
+                    onPull = { sideOpen = true },
+                    onMove = { position -> viewModel.updateSideHandle { it.withPosition(position) } },
+                    modifier = Modifier.windowInsetsPadding(canvasInsets),
+                )
+            }
+
+            AnimatedVisibility(quickOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
+                val ha by viewModel.haState.collectAsStateWithLifecycle()
+                val network by viewModel.network.collectAsStateWithLifecycle()
+                val wifi by viewModel.wifi.collectAsStateWithLifecycle()
+                val bluetooth by viewModel.bluetooth.collectAsStateWithLifecycle()
+                val battery by viewModel.battery.collectAsStateWithLifecycle()
+                val powerSave by viewModel.powerSave.collectAsStateWithLifecycle()
+                val systemBrightness by viewModel.systemBrightnessState.collectAsStateWithLifecycle()
+                // A permissão de brilho do sistema é concedida fora do app: relê ao voltar.
+                var canWrite by remember { mutableStateOf(viewModel.canWriteSystemBrightness()) }
+                LifecycleResumeEffect(Unit) {
+                    canWrite = viewModel.canWriteSystemBrightness()
+                    onPauseOrDispose { }
+                }
+                val addresses = remember(network) { viewModel.localAddresses() }
+                val storage = remember { viewModel.storage() }
+                val panelState = QuickPanelState(
+                    ha = ha, network = network, wifi = wifi, bluetooth = bluetooth, battery = battery, powerSave = powerSave,
+                    display = appSettings?.display ?: DisplaySettings(), systemBrightness = systemBrightness,
+                    canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
+                    themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
+                )
+                val actions = remember(viewModel) {
+                    object : QuickPanelActions {
+                        override fun close() { quickOpen = false }
+                        override fun reconnectHomeAssistant() = viewModel.reconnectHomeAssistant()
+                        override fun openHomeAssistantSettings() { quickOpen = false; onOpenHomeAssistantSettings() }
+                        override fun openSystem(screen: SystemScreen) { SystemScreens.open(context, screen) }
+                        override fun previewBrightness(level: Float) = viewModel.previewBrightness(level)
+                        override fun commitBrightness(level: Float) = viewModel.commitBrightness(level)
+                        override fun automaticBrightness() = viewModel.automaticBrightness()
+                        override fun setSystemWideBrightness(enabled: Boolean) = viewModel.setSystemWideBrightness(enabled)
+                        override fun setNightMode(enabled: Boolean) = viewModel.setNightMode(enabled)
+                        override fun setKeepScreenOn(enabled: Boolean) = viewModel.setKeepScreenOn(enabled)
+                        override fun setThemeMode(mode: ThemeMode) = viewModel.setThemeMode(mode)
+                        override fun editHome() { quickOpen = false; controlsFor = null; editor.enter() }
+                        override fun openSettings() { quickOpen = false; onOpenSettings() }
+                    }
+                }
+                QuickPanel(
+                    panelState, actions,
+                    sheetModifier = Modifier.animateEnterExit(enter = slideInVertically { -it }, exit = slideOutVertically { -it }),
+                )
+            }
+
+            AnimatedVisibility(sideOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
+                val apps by viewModel.apps.collectAsStateWithLifecycle()
+                val (enter, exit) = remember(sideHandle.side, sideHandle.animation, sideHandle.position) { sidePanelTransitions(sideHandle) }
+                SidePanel(
+                    sideHandle, apps, viewModel::loadIcon,
+                    onLaunchApp = { if (viewModel.launch(it, null)) sideOpen = false },
+                    onUpdate = viewModel::updateSideHandle,
+                    onClose = { sideOpen = false },
+                    sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
+                )
+            }
+
+            AnimatedVisibility(controlsFor != null && !editing, enter = fadeIn(), exit = fadeOut()) {
+                // Mantém o último id durante a animação de saída.
+                var lastId by remember { mutableStateOf("") }
+                controlsFor?.let { lastId = it }
+                if (lastId.isNotEmpty()) EntityControlsSheet(lastId, onDismiss = { controlsFor = null })
+            }
+
             if (!editing) {
                 toast?.let { text ->
                     GlassSurface(
@@ -358,18 +477,13 @@ fun HomeScreen(
                 }
             }
 
-            AnimatedVisibility(controlsFor != null && !editing, enter = fadeIn(), exit = fadeOut()) {
-                // Mantém o último id durante a animação de saída.
-                var lastId by remember { mutableStateOf("") }
-                controlsFor?.let { lastId = it }
-                if (lastId.isNotEmpty()) EntityControlsSheet(lastId, onDismiss = { controlsFor = null })
-            }
-
             AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
                 HomeMenu(
                     onDismiss = { menuOpen = false },
                     onApps = { menuOpen = false; drawerOpen = true },
                     onEdit = { menuOpen = false; controlsFor = null; editor.enter() },
+                    onQuickPanel = { menuOpen = false; quickOpen = true },
+                    onShortcuts = { menuOpen = false; sideOpen = true },
                     onSettings = { menuOpen = false; onOpenSettings() },
                 )
             }
@@ -409,7 +523,14 @@ private fun PageDots(count: Int, current: Int) {
 }
 
 @Composable
-private fun HomeMenu(onDismiss: () -> Unit, onApps: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit) {
+private fun HomeMenu(
+    onDismiss: () -> Unit,
+    onApps: () -> Unit,
+    onEdit: () -> Unit,
+    onQuickPanel: () -> Unit,
+    onShortcuts: () -> Unit,
+    onSettings: () -> Unit,
+) {
     val c = LauncherTheme.colors
     Box(
         Modifier
@@ -424,6 +545,8 @@ private fun HomeMenu(onDismiss: () -> Unit, onApps: () -> Unit, onEdit: () -> Un
                     Text("Tela inicial", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(8.dp))
                     MenuItem(Icons.Filled.Apps, "Todos os apps", onApps)
                     MenuItem(Icons.Filled.Dashboard, "Editar tela inicial", onEdit)
+                    MenuItem(Icons.Filled.Tune, "Painel rápido", onQuickPanel)
+                    MenuItem(Icons.Filled.Widgets, "Atalhos", onShortcuts)
                     MenuItem(Icons.Filled.Settings, "Configurações", onSettings)
                 }
             }

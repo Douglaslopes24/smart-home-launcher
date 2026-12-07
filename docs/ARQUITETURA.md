@@ -150,6 +150,29 @@ Regras de dependência:
 - **Previsão do tempo** via `weather/subscribe_forecast` (HA 2023.9+), assinatura persistente; em
   versões anteriores, o atributo `forecast`.
 
+### Painéis (etapa 5)
+
+- **Painel rápido** (`panels/QuickPanel.kt`) recebe um `QuickPanelState` pronto e um
+  `QuickPanelActions`, sem acessar o sistema direto — assim é testado por captura de tela.
+  O estado vem de `DeviceStatusMonitor` (bateria, economia de energia, Wi-Fi e Bluetooth por
+  transmissões do sistema, ativas só enquanto o painel está aberto), `NetworkMonitor` e do HA.
+- **O que o Android não deixa um app mudar** (Wi-Fi no 10+, Bluetooth no 13+, economia de energia,
+  modo escuro do sistema): o painel mostra o estado real e abre o painel/tela do sistema
+  (`SystemScreens`), em vez de fingir um interruptor.
+- **Brilho em dois níveis.** Sem permissão, `screenBrightness` da janela (vale enquanto a central
+  está na tela; é o caso do painel de parede). Com "Modificar configurações do sistema", o controle
+  grava no sistema (`SystemBrightness`), inclusive voltar ao automático. Ao arrastar, a janela
+  muda na hora (prévia); ao soltar, grava. Na escala pública do Android (0–255): alguns
+  fabricantes usam curva própria.
+- **Modo noturno** é da central: troca o tema por preto absoluto e usa um brilho próprio, sem
+  alterar o tema salvo do perfil.
+- **Seta lateral** (`panels/SideHandle.kt`): um gesto decide tocar, segurar, puxar para dentro
+  (atalhos) ou arrastar na vertical (posição, salva ao soltar). A área dela é excluída dos gestos
+  do sistema (`systemGestureExclusion`) para o "voltar" por gesto não roubar o arraste.
+- **Atalhos** (`SideHandleSettings.shortcuts`) guardam só o id da entidade ou o app
+  (pacote, classe e número de série do perfil); entidades são desenhadas com o mesmo widget da
+  tela inicial (`SpecView`), com os mesmos toques e controles.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |
@@ -161,8 +184,10 @@ Regras de dependência:
 | `POST_NOTIFICATIONS` | etapa de alertas | Alertas com a central em segundo plano. |
 | `FOREGROUND_SERVICE` (+ `SPECIAL_USE`) | etapa de alertas | Manter a conexão para alertas em tempo real. |
 | `RECEIVE_BOOT_COMPLETED` | etapa de alertas | Retomar a conexão após reiniciar. |
-| `WRITE_SETTINGS` (concedida pelo usuário) | etapa de brilho, opcional | Brilho do sistema; sem ela, o brilho vale só com a central visível. |
-| `SYSTEM_ALERT_WINDOW` (concedida pelo usuário) | opcional | Controle lateral por cima de outros apps. |
+| `ACCESS_WIFI_STATE` | sempre (normal, sem pedido) | Painel rápido: saber se o Wi-Fi está ligado. |
+| `BLUETOOTH` (até Android 11) | sempre (normal, sem pedido) | Painel rápido: saber se o Bluetooth está ligado. |
+| `WRITE_SETTINGS` (concedida pelo usuário) | opcional | Brilho do aparelho todo; sem ela, o brilho vale só com a central visível. |
+| `SYSTEM_ALERT_WINDOW` | não usada | A seta lateral existe só na central; por cima de outros apps exigiria esta permissão. |
 | Device Owner (via `adb`) | opcional | Modo quiosque integral. |
 
 Não pedimos localização nem armazenamento: papéis de parede usam o seletor de fotos do sistema

@@ -6,6 +6,7 @@ import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.model.AppSettings
 import br.smarthome.launcher.model.LauncherBehavior
+import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeSettings
 import br.smarthome.launcher.model.updateActiveProfile
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,5 +34,9 @@ class SettingsViewModel(
 
     fun updateLauncher(transform: (LauncherBehavior) -> LauncherBehavior) {
         viewModelScope.launch { settingsRepository.update { it.copy(launcher = transform(it.launcher)) } }
+    }
+
+    fun updateSideHandle(transform: (SideHandleSettings) -> SideHandleSettings) {
+        viewModelScope.launch { settingsRepository.update { it.copy(sideHandle = transform(it.sideHandle)) } }
     }
 }

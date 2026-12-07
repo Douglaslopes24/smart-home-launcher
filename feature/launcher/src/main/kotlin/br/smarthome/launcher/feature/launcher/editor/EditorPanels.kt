@@ -64,6 +64,7 @@ import br.smarthome.launcher.designsystem.RowDivider
 import br.smarthome.launcher.designsystem.SettingsRow
 import br.smarthome.launcher.designsystem.SliderRow
 import br.smarthome.launcher.designsystem.SwitchRow
+import br.smarthome.launcher.feature.launcher.picker.EntityPicker
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.rememberEntity
 import br.smarthome.launcher.ha.EntityState
@@ -177,8 +178,9 @@ private fun TextOptions(widgetId: String, spec: TextSpec, actions: EditorActions
 private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: EditorActions) {
     var picking by rememberSaveable(widgetId) { mutableStateOf(false) }
     if (picking) {
+        val kind = WidgetCatalog.kindOf(spec)
         EntityPicker(
-            WidgetCatalog.kindOf(spec), current = spec.entityId,
+            "${kind.label}: escolha a entidade", kind.domains, current = spec.entityId,
             onPick = { actions.updateSpec(spec.withEntity(it), "entity"); picking = false },
             onBack = { picking = false },
         )
@@ -225,83 +227,6 @@ private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: Edi
             subtitle = "Brilho atual no rodapé do cartão. Para ajustar brilho e cor, segure o widget",
         )
         else -> Unit
-    }
-}
-
-private const val PICKER_LIMIT = 80
-
-/**
- * Entidades dos [domains] que casam com a busca (nome ou entity_id, sem diferenciar maiúsculas);
- * as marcadas na descoberta vêm primeiro, depois em ordem alfabética.
- */
-internal fun entityCandidates(all: Collection<EntityState>, domains: Collection<String>, marked: Set<String>, query: String): List<EntityState> {
-    val q = query.trim().lowercase()
-    return all
-        .filter { it.domain in domains }
-        .filter { q.isEmpty() || it.entityId.lowercase().contains(q) || it.friendlyName.lowercase().contains(q) }
-        .sortedWith(compareByDescending<EntityState> { it.entityId in marked }.thenBy { it.friendlyName.lowercase() }.thenBy { it.entityId })
-}
-
-/** Lista de entidades compatíveis com [kind], com busca; as marcadas na descoberta vêm primeiro. */
-@Composable
-private fun EntityPicker(kind: WidgetKind, current: String?, onPick: (String) -> Unit, onBack: () -> Unit) {
-    val c = LauncherTheme.colors
-    val env = LocalWidgetEnvironment.current
-    val all by env.entities.collectAsStateWithLifecycle()
-    val marked by env.selectedEntities.collectAsStateWithLifecycle()
-    val ha by env.haState.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-
-    SettingsRow(
-        "Voltar", subtitle = "${kind.label}: escolha a entidade", icon = Icons.AutoMirrored.Filled.ArrowBack,
-        onClick = onBack, showChevron = false,
-    )
-    RowDivider()
-
-    val compatible = remember(all, kind) { entityCandidates(all.values, kind.domains, emptySet(), "") }
-    if (compatible.isEmpty()) {
-        val text = when (ha) {
-            is HaConnectionState.Connected -> "Nenhuma entidade compatível (${kind.domains.joinToString()}) foi encontrada no Home Assistant."
-            is HaConnectionState.Connecting -> "Conectando ao Home Assistant…"
-            else -> "Conecte o Home Assistant para listar as entidades da casa."
-        }
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.textMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-        if (ha !is HaConnectionState.Connected && ha !is HaConnectionState.Connecting) {
-            PillButton(
-                "Configurar Home Assistant", onClick = env::openHomeAssistantSettings, style = PillStyle.TONAL,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            )
-        }
-        return
-    }
-
-    LabeledTextField(
-        "Buscar", query, { query = it }, placeholder = "Nome ou entity_id",
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-    )
-    val results = remember(compatible, marked, query) { entityCandidates(compatible, kind.domains, marked, query) }
-    if (results.isEmpty()) {
-        Text("Nada encontrado para “${query.trim()}”.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-    }
-    results.take(PICKER_LIMIT).forEachIndexed { i, e ->
-        if (i > 0) RowDivider()
-        val isCurrent = e.entityId == current
-        SettingsRow(
-            e.friendlyName,
-            subtitle = "${e.entityId} · ${EntityFormatting.state(e)}",
-            icon = EntityIcons.forEntity(e.domain, e.deviceClass),
-            iconTint = if (isCurrent) c.accent else null,
-            onClick = { onPick(e.entityId) },
-            showChevron = false,
-            trailing = if (isCurrent) ({ Icon(Icons.Filled.Check, "Atual", tint = c.accent) }) else null,
-        )
-    }
-    if (results.size > PICKER_LIMIT) {
-        Text(
-            "Mostrando $PICKER_LIMIT de ${results.size}. Refine a busca para ver as demais.",
-            style = MaterialTheme.typography.bodySmall, color = c.textMuted,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-        )
     }
 }
 
@@ -371,7 +296,7 @@ internal fun AddWidgetContent(actions: EditorActions) {
     // Tipos do Home Assistant pedem a entidade antes de entrar na tela.
     var picking by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     picking?.let { kind ->
-        EntityPicker(kind, current = null, onPick = { actions.addWidget(kind, it) }, onBack = { picking = null })
+        EntityPicker("${kind.label}: escolha a entidade", kind.domains, current = null, onPick = { actions.addWidget(kind, it) }, onBack = { picking = null })
         return
     }
     PanelSection("Do aparelho")

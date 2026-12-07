@@ -11,6 +11,8 @@ data class AppSettings(
     val launcher: LauncherBehavior = LauncherBehavior(),
     val homeAssistant: HomeAssistantSettings = HomeAssistantSettings(),
     val editor: EditorPrefs = EditorPrefs(),
+    val display: DisplaySettings = DisplaySettings(),
+    val sideHandle: SideHandleSettings = SideHandleSettings(),
 )
 
 /** Preferências do editor da tela inicial. */
@@ -53,6 +55,8 @@ data class LauncherBehavior(
     val showPageIndicator: Boolean = true,
     /** Exibe o "puxador" inferior que abre a gaveta de apps. */
     val showAppDrawerHandle: Boolean = true,
+    /** Deslizar para baixo na tela inicial abre o painel rápido. */
+    val swipeDownQuickPanel: Boolean = true,
 )
 
 enum class OrientationLock(val label: String) {

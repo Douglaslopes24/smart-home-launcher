@@ -26,6 +26,11 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Data**, **estado da rede e da conexão com o HA** e rótulos de texto.
 - **Temas:** grafite, preto absoluto (OLED), claro e personalizado; cor de destaque, fonte,
   opacidade e arredondamento dos cartões.
+- **Painel rápido** (deslize para baixo): conexão com o Home Assistant e "Tentar agora", brilho,
+  internet, Wi-Fi, Bluetooth, modo noturno, economia de energia, tela sempre ligada, tema e dados
+  do aparelho.
+- **Seta lateral de atalhos:** abre um painel com luzes, ar-condicionado, cenas, mídia e apps
+  escolhidos pelo usuário; lado, posição, tamanho, aparência e ações personalizáveis.
 - **Editor visual da tela:** arraste, redimensione, alinhe (guias e grade), configure, duplique,
   oculte, exclua e reordene widgets; adicione, renomeie e reordene páginas; desfazer/refazer e
   salvamento automático.
@@ -63,6 +68,10 @@ Toque longo na tela → **Editar tela inicial**.
 | Gesto | Ação |
 |---|---|
 | Deslizar para cima | Gaveta de apps |
+| Deslizar para baixo | Painel rápido |
+| Tocar / segurar a seta lateral | Ações escolhidas (padrão: atalhos / painel rápido) |
+| Arrastar a seta para dentro | Painel de atalhos |
+| Arrastar a seta ao longo da borda | Muda a posição dela |
 | Deslizar para os lados | Trocar de página |
 | Toque longo na tela | Menu da tela inicial (apps, editar, configurações) |
 | Toque em luz, interruptor, cena ou script | Aciona (liga/desliga, executa) |

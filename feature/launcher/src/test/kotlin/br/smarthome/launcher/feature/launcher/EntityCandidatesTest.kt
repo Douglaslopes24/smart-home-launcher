@@ -1,6 +1,6 @@
 package br.smarthome.launcher.feature.launcher
 
-import br.smarthome.launcher.feature.launcher.editor.entityCandidates
+import br.smarthome.launcher.feature.launcher.picker.entityCandidates
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.model.WidgetKind
 import kotlinx.serialization.json.JsonPrimitive

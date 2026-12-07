@@ -55,6 +55,7 @@ fun LauncherSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val behavior = settings?.launcher ?: return
+    val sideHandle = settings?.sideHandle ?: return
     var isDefault by remember { mutableStateOf(isDefaultLauncher(context)) }
     LifecycleResumeEffect(Unit) {
         isDefault = isDefaultLauncher(context)
@@ -115,6 +116,18 @@ fun LauncherSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             SwitchRow(
                 "Puxador da gaveta de apps", behavior.showAppDrawerHandle, { v -> viewModel.updateLauncher { it.copy(showAppDrawerHandle = v) } },
                 subtitle = "Deslizar para cima continua abrindo a gaveta mesmo sem ele.",
+            )
+        }
+        SettingsGroup("Painéis") {
+            SwitchRow(
+                "Puxar para baixo abre o painel rápido", behavior.swipeDownQuickPanel,
+                { v -> viewModel.updateLauncher { it.copy(swipeDownQuickPanel = v) } },
+                subtitle = "Brilho, tema, conexão com o Home Assistant, rede e aparelho. Também pelo menu da tela inicial.",
+            )
+            RowDivider()
+            SwitchRow(
+                "Seta de atalhos na lateral", sideHandle.enabled, { v -> viewModel.updateSideHandle { it.copy(enabled = v) } },
+                subtitle = "Na seta: Personalizar muda lado, tamanho, aparência e atalhos. Sem ela, os atalhos abrem pelo menu da tela inicial.",
             )
         }
         if (!isDefault) {

@@ -5,21 +5,36 @@ import android.graphics.Rect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.smarthome.launcher.data.AppEntry
+import br.smarthome.launcher.data.BatteryStatus
+import br.smarthome.launcher.data.DeviceInfo
+import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
 import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.NetworkStatus
+import br.smarthome.launcher.data.RadioState
 import br.smarthome.launcher.data.SettingsRepository
+import br.smarthome.launcher.data.StorageStatus
+import br.smarthome.launcher.data.SystemBrightness
+import br.smarthome.launcher.data.SystemBrightnessState
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.ha.HaException
+import br.smarthome.launcher.model.AppSettings
+import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.Profile
+import br.smarthome.launcher.model.SideHandleSettings
+import br.smarthome.launcher.model.ThemeMode
+import br.smarthome.launcher.model.updateActiveProfile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +43,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
 data class HomeUiState(
@@ -36,11 +52,13 @@ data class HomeUiState(
 )
 
 class HomeViewModel(
-    layoutRepository: LayoutRepository,
+    private val layoutRepository: LayoutRepository,
     private val settingsRepository: SettingsRepository,
     networkMonitor: NetworkMonitor,
     private val appsRepository: InstalledAppsRepository,
     private val homeAssistant: HomeAssistantRepository,
+    private val deviceStatus: DeviceStatusMonitor,
+    private val systemBrightness: SystemBrightness,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -97,4 +115,81 @@ class HomeViewModel(
     fun openAppInfo(entry: AppEntry) = appsRepository.openAppInfo(entry)
 
     fun uninstall(entry: AppEntry): Boolean = appsRepository.requestUninstall(entry)
+
+    // ------------------------------------------------------------ configurações e painéis
+
+    val settings: StateFlow<AppSettings?> = settingsRepository.settings
+
+    private fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch { settingsRepository.update(transform) }
+    }
+
+    fun updateSideHandle(transform: (SideHandleSettings) -> SideHandleSettings) =
+        updateSettings { it.copy(sideHandle = transform(it.sideHandle)) }
+
+    fun setKeepScreenOn(enabled: Boolean) = updateSettings { it.copy(launcher = it.launcher.copy(keepScreenOn = enabled)) }
+
+    fun setNightMode(enabled: Boolean) = updateSettings { it.copy(display = it.display.copy(nightMode = enabled)) }
+
+    fun setSystemWideBrightness(enabled: Boolean) = updateSettings { it.copy(display = it.display.copy(systemWide = enabled)) }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            layoutRepository.update { doc -> doc.updateActiveProfile { it.copy(theme = it.theme.copy(mode = mode)) } }
+        }
+    }
+
+    val battery: StateFlow<BatteryStatus?> = deviceStatus.battery
+    val powerSave: StateFlow<Boolean> = deviceStatus.powerSave
+    val wifi: StateFlow<RadioState> = deviceStatus.wifi
+    val bluetooth: StateFlow<RadioState> = deviceStatus.bluetooth
+    val deviceInfo: DeviceInfo get() = deviceStatus.info
+
+    fun localAddresses(): List<String> = deviceStatus.localAddresses()
+
+    fun storage(): StorageStatus? = deviceStatus.storage()
+
+    // ------------------------------------------------------------ brilho
+
+    val systemBrightnessState: StateFlow<SystemBrightnessState> = systemBrightness.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), systemBrightness.read())
+
+    fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
+
+    private val _brightnessPreview = MutableStateFlow<Float?>(null)
+
+    /** Brilho enquanto o dedo arrasta o controle: aplicado à janela na hora, sem gravar. */
+    val brightnessPreview: StateFlow<Float?> = _brightnessPreview
+
+    fun previewBrightness(level: Float) {
+        _brightnessPreview.value = level.coerceIn(DisplaySettings.MIN_BRIGHTNESS, 1f)
+    }
+
+    fun commitBrightness(level: Float) {
+        val value = level.coerceIn(DisplaySettings.MIN_BRIGHTNESS, 1f)
+        viewModelScope.launch {
+            val display = settingsRepository.settings.value?.display ?: DisplaySettings()
+            when {
+                display.nightMode -> settingsRepository.update { it.copy(display = it.display.copy(nightBrightness = value)) }
+                display.systemWide && systemBrightness.canWrite() -> {
+                    withContext(Dispatchers.IO) { systemBrightness.setLevel(value) }
+                    delay(300) // o sistema aplica o novo brilho antes de a janela deixar de sobrepor
+                }
+                else -> settingsRepository.update { it.copy(display = it.display.copy(brightness = value)) }
+            }
+            _brightnessPreview.value = null
+        }
+    }
+
+    /** Segue o sistema (modo da central) ou liga o brilho automático (modo do aparelho todo). */
+    fun automaticBrightness() {
+        viewModelScope.launch {
+            val display = settingsRepository.settings.value?.display ?: DisplaySettings()
+            if (display.systemWide && systemBrightness.canWrite()) {
+                withContext(Dispatchers.IO) { systemBrightness.setAutomatic(true) }
+            } else {
+                settingsRepository.update { it.copy(display = it.display.copy(brightness = null)) }
+            }
+        }
+    }
 }

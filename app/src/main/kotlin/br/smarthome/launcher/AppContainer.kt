@@ -1,12 +1,14 @@
 package br.smarthome.launcher
 
 import android.content.Context
+import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
 import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.SecretStore
 import br.smarthome.launcher.data.SettingsRepository
+import br.smarthome.launcher.data.SystemBrightness
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,4 +29,6 @@ class AppContainer(context: Context) {
     val installedApps = InstalledAppsRepository(appContext, appScope)
     val secretStore = SecretStore(appContext)
     val homeAssistant = HomeAssistantRepository(appScope, settingsRepository, networkMonitor, secretStore)
+    val deviceStatus = DeviceStatusMonitor(appContext, appScope)
+    val systemBrightness = SystemBrightness(appContext)
 }

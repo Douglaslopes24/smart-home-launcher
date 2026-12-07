@@ -34,10 +34,11 @@ import br.smarthome.launcher.feature.launcher.HomeViewModel
 import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
 import br.smarthome.launcher.feature.settings.SettingsRoute
 import br.smarthome.launcher.feature.settings.SettingsSection
-import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
 import br.smarthome.launcher.feature.settings.SettingsViewModel
+import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.OrientationLock
+import br.smarthome.launcher.model.ThemeMode
 import br.smarthome.launcher.model.ThemeSettings
 import kotlinx.coroutines.flow.Flow
 
@@ -47,7 +48,10 @@ private enum class Screen { HOME, SETTINGS }
 fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory {
         initializer {
-            HomeViewModel(container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps, container.homeAssistant)
+            HomeViewModel(
+                container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps,
+                container.homeAssistant, container.deviceStatus, container.systemBrightness,
+            )
         }
     })
     val editorViewModel: EditorViewModel = viewModel(factory = viewModelFactory {
@@ -62,7 +66,10 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
 
     val document by container.layoutRepository.document.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
-    val theme = document?.activeProfile?.theme ?: ThemeSettings()
+    val profileTheme = document?.activeProfile?.theme ?: ThemeSettings()
+    // Modo noturno: preto absoluto, sem mexer no tema escolhido (volta igual ao desligar).
+    val theme = if (settings?.display?.nightMode == true) profileTheme.copy(mode = ThemeMode.AMOLED) else profileTheme
+    val brightnessPreview by homeViewModel.brightnessPreview.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
@@ -70,7 +77,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     // Na tela inicial, "voltar" não tem para onde ir: um launcher nunca se fecha.
     BackHandler(enabled = screen == Screen.HOME) { }
 
-    settings?.launcher?.let { ApplyWindowBehavior(it, theme) }
+    settings?.let { ApplyWindowBehavior(it.launcher, theme, brightnessPreview ?: it.display.windowBrightness) }
 
     LauncherTheme(theme) {
         Box(Modifier.fillMaxSize()) {
@@ -90,9 +97,9 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     }
 }
 
-/** Aplica à janela o que o usuário escolheu: tela cheia, tela sempre ligada e orientação. */
+/** Aplica à janela o que o usuário escolheu: tela cheia, tela sempre ligada, orientação e brilho. */
 @Composable
-private fun ApplyWindowBehavior(behavior: LauncherBehavior, theme: ThemeSettings) {
+private fun ApplyWindowBehavior(behavior: LauncherBehavior, theme: ThemeSettings, brightness: Float?) {
     val activity = LocalContext.current as? Activity ?: return
     val window = activity.window
     val isDark = resolveColors(theme).isDark
@@ -113,6 +120,12 @@ private fun ApplyWindowBehavior(behavior: LauncherBehavior, theme: ThemeSettings
     LaunchedEffect(behavior.keepScreenOn) {
         if (behavior.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    // Brilho próprio da central (null = o do sistema). Vale só para esta janela.
+    LaunchedEffect(brightness) {
+        window.attributes = window.attributes.also {
+            it.screenBrightness = brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
     }
     LaunchedEffect(behavior.orientation) {
         activity.requestedOrientation = when (behavior.orientation) {
