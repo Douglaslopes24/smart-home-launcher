@@ -1,0 +1,151 @@
+# Arquitetura
+
+Este documento descreve como o Smart Home Launcher é organizado, por que cada decisão foi
+tomada e quais são os limites reais impostos pelo Android. Ele é atualizado a cada etapa.
+
+## Visão geral
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ :app  — Activity única (HOME), raiz de navegação, injeção manual      │
+├───────────────────────────────┬──────────────────────────────────────┤
+│ :feature:launcher             │ :feature:settings                    │
+│  tela inicial, widgets,       │  central de configurações,           │
+│  gaveta de apps, editor,      │  Home Assistant, descoberta de       │
+│  painéis                      │  entidades                           │
+├───────────────────────────────┴──────────────────────────────────────┤
+│ :core:designsystem — tema, vidro (glass), componentes, AutoSizeText   │
+├──────────────────────────────────────────────────────────────────────┤
+│ :core:data — repositórios: layout/configurações (DataStore JSON),     │
+│              rede, apps instalados, cofre de segredos, Home Assistant │
+├───────────────────────────────┬──────────────────────────────────────┤
+│ :core:model (JVM puro)        │ :core:homeassistant (JVM puro)       │
+│  layout, widgets, temas,      │  cliente WebSocket/REST, estados,    │
+│  operações puras              │  reconexão, chamadas de serviço      │
+└───────────────────────────────┴──────────────────────────────────────┘
+```
+
+Regras de dependência:
+
+- `feature:*` nunca depende de outra `feature:*`. A navegação entre elas acontece em `:app`.
+- `core:model` e `core:homeassistant` são Kotlin/JVM puros: não conhecem o Android, então
+  rodam e são testados na JVM em milissegundos (inclusive contra um servidor WebSocket falso).
+- Os widgets só conhecem a interface `WidgetEnvironment` — não sabem de repositórios nem de
+  ViewModels. Por isso o mesmo widget funciona na tela inicial, no editor e nas capturas de teste.
+
+## Padrões
+
+| Tema | Escolha | Motivo |
+|---|---|---|
+| UI | Jetpack Compose + Material 3 (tematizado) | Animações e layouts livres sem XML; Material só como base de componentes. |
+| Estado | MVVM: `ViewModel` + `StateFlow` | Ciclo de vida correto, estado sobrevive a rotação. |
+| Injeção | Manual (`AppContainer`) | Poucas dependências; dispensa Hilt/Dagger e seu custo de build. |
+| Navegação | Pilha própria (enum/estado) | Poucas telas; dispensa navigation-compose. |
+| Persistência | DataStore com JSON (kotlinx.serialization) | Escrita atômica, `Flow` reativo, formato legível e exportável (backup). |
+| Rede | OkHttp (WebSocket + HTTP) | Uma biblioteca para os dois protocolos do Home Assistant. |
+
+## Modelo de layout
+
+`LayoutDocument → Profile → Page → Widget`.
+
+- Cada widget guarda **um retângulo por orientação** (`portrait` e `landscape`), em **frações**
+  da área útil da tela (0..1). O layout acompanha qualquer resolução e densidade, e girar o
+  tablet não embaralha a tela: cada orientação tem sua própria disposição.
+- `WidgetSpec` é uma hierarquia selada (relógio, data, conectividade, texto, e nas próximas
+  etapas luz, clima, câmera…). Cada tipo tem um nome estável no JSON.
+- `WidgetStyle` tem campos opcionais: o que for nulo herda do tema do perfil. A tela fica
+  consistente até o usuário decidir personalizar um widget específico.
+- Toda edição passa por funções puras (`LayoutOps.kt`), o que simplifica desfazer, testar e
+  salvar automaticamente.
+
+### Persistência
+
+- `files/datastore/layout.json` e `files/datastore/settings.json`.
+- Gravação atômica (arquivo temporário + rename) pelo DataStore.
+- Arquivo ilegível: uma cópia vai para `datastore/corrompidos/` antes de voltar ao padrão.
+- `ignoreUnknownKeys` e valores padrão em todo campo: versões novas e antigas do app abrem o
+  mesmo arquivo.
+- **Segredos nunca entram nesses arquivos** (ver "Segurança").
+
+## Launcher
+
+- `MainActivity` declara `MAIN + HOME + DEFAULT` (candidata a tela inicial) e `MAIN + LAUNCHER`
+  (aparece na lista de apps, para ser aberta antes de virar padrão).
+- `launchMode=singleTask`, `clearTaskOnLaunch`, `stateNotNeeded`, `resumeWhilePausing` e
+  `configChanges` amplos — o mesmo conjunto usado pelo launcher de referência do Android (Launcher3).
+- "Definir como padrão" usa `RoleManager.ROLE_HOME` (Android 10+) e cai para a tela do sistema
+  quando a fabricante não oferece o pedido.
+- O botão Início com a central aberta fecha painéis e volta à primeira página (`onNewIntent`).
+- "Voltar" na tela inicial não faz nada: um launcher nunca se fecha.
+- A gaveta de apps usa `LauncherApps` (API oficial para launchers): enxerga perfil de trabalho,
+  recebe eventos de instalação/remoção e abre apps com a animação de origem correta.
+
+## Visual
+
+- Tema por perfil: escuro grafite, preto absoluto (OLED), claro ou personalizado, com cor de
+  destaque, fonte padrão, opacidade e arredondamento dos cartões.
+- Fontes do próprio sistema (fina, leve, média, pesada, condensada, serifada, mono): zero bytes
+  de fonte embarcados.
+- `AutoSizeText` mede o texto e escolhe o maior tamanho que cabe: é o que permite redimensionar
+  um relógio arrastando a borda, em qualquer tela.
+- **Glassmorphism:** o Compose não oferece desfoque do que está *atrás* de um elemento. A solução
+  adotada (`Backdrop` em `Glass.kt`) é o papel de parede publicar uma versão pré-desfocada de si
+  mesmo, e cada cartão desenhar exatamente o recorte que fica atrás dele. O resultado é vidro
+  fosco real, em qualquer Android 8+, sem custo de GPU por quadro. (Ativado na etapa do papel de parede.)
+
+## Home Assistant (etapa 2)
+
+- **WebSocket** (`/api/websocket`) para tudo que é tempo real: autenticação, `subscribe_entities`
+  (estados comprimidos, o mesmo canal que o frontend oficial usa), `call_service`, registros de
+  áreas/dispositivos/entidades e eventos personalizados (alertas).
+- **REST** apenas onde o WebSocket não serve: imagens e streams de câmera (`/api/camera_proxy*`).
+- Reconexão com recuo exponencial e *jitter*, retomada imediata quando a rede volta, e
+  ordem de endereços (local/remoto) conforme a rede atual (Wi-Fi/Ethernet → local primeiro).
+- Token de acesso de longa duração, cifrado com AES-GCM cuja chave vive no Android Keystore.
+
+## Permissões
+
+| Permissão | Quando | Por quê |
+|---|---|---|
+| `INTERNET` | sempre | Home Assistant. |
+| `ACCESS_NETWORK_STATE` | sempre | Estado da rede e escolha de endereço local/remoto. |
+| `REQUEST_DELETE_PACKAGES` | sempre | "Desinstalar" na gaveta (o sistema pede confirmação). |
+| `<queries>` MAIN/LAUNCHER | sempre | Visibilidade dos apps no Android 11+ (obrigatório para launchers). |
+| `POST_NOTIFICATIONS` | etapa de alertas | Alertas com a central em segundo plano. |
+| `FOREGROUND_SERVICE` (+ `SPECIAL_USE`) | etapa de alertas | Manter a conexão para alertas em tempo real. |
+| `RECEIVE_BOOT_COMPLETED` | etapa de alertas | Retomar a conexão após reiniciar. |
+| `WRITE_SETTINGS` (concedida pelo usuário) | etapa de brilho, opcional | Brilho do sistema; sem ela, o brilho vale só com a central visível. |
+| `SYSTEM_ALERT_WINDOW` (concedida pelo usuário) | opcional | Controle lateral por cima de outros apps. |
+| Device Owner (via `adb`) | opcional | Modo quiosque integral. |
+
+Não pedimos localização nem armazenamento: papéis de parede usam o seletor de fotos do sistema
+e o nome da rede Wi-Fi (que exigiria localização) não é exibido.
+
+## Dependências
+
+| Biblioteca | Uso |
+|---|---|
+| Compose BOM, UI, Foundation, Material 3 | Interface. |
+| material-icons-extended | Ícones (o R8 remove os não usados no release). |
+| activity-compose, lifecycle-viewmodel/runtime-compose | Activity, ViewModels, coleta segura de fluxos. |
+| datastore | Persistência atômica. |
+| kotlinx-serialization-json, kotlinx-coroutines | JSON e concorrência. |
+| okhttp | WebSocket e HTTP do Home Assistant. |
+| media3-exoplayer(-hls) | Câmeras HLS (etapa de câmeras). |
+| Paparazzi (só testes) | Capturas de tela renderizadas na JVM, verificadas no CI. |
+
+## Limitações reais do Android (e o que fazemos)
+
+- **Wi-Fi e Bluetooth:** desde o Android 10 (Wi-Fi) e 13 (Bluetooth), apps comuns não podem
+  ligá-los/desligá-los. O painel abre os painéis rápidos do próprio sistema.
+- **Brilho:** o brilho da janela funciona sempre que a central está visível (caso típico de
+  painel de parede). Mudar o brilho do sistema exige a permissão especial `WRITE_SETTINGS`.
+- **Economia de energia / modo noturno do sistema:** não podem ser alternados por apps comuns;
+  oferecemos atalho para as telas do sistema e modos próprios da central.
+- **Bloqueio de tela:** sem Device Owner, o Lock Task Mode é a "fixação de tela" do Android, que
+  o usuário consegue desfazer. Bloqueio integral só com provisionamento Device Owner.
+- **Alertas em segundo plano:** dependem de serviço em primeiro plano; algumas fabricantes
+  encerram apps agressivamente — o app orienta a desativar a otimização de bateria.
+- **Login OAuth do Home Assistant:** exige uma página pública que declare o `redirect_uri` do app.
+  Por isso a autenticação usa token de longa duração (criado no perfil do usuário no HA).
+- **Certificados autoassinados:** não aceitos nesta versão; use HTTP na rede local ou HTTPS válido.
