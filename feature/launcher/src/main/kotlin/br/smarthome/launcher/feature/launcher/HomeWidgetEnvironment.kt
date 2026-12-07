@@ -32,4 +32,5 @@ internal class HomeWidgetEnvironment(
     override fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame> = viewModel.cameraFrames(entityId, maxSide)
     override suspend fun cameraSnapshot(entityId: String): ImageBitmap? = viewModel.cameraSnapshot(entityId)
     override fun openCamera(entityId: String) = showCamera(entityId)
+    override suspend fun haImage(pathOrUrl: String): ImageBitmap? = viewModel.loadHaImage(pathOrUrl)
 }

@@ -51,6 +51,7 @@ open class TestEnvironment(
     override fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame> = emptyFlow()
     override suspend fun cameraSnapshot(entityId: String): ImageBitmap? = null
     override fun openCamera(entityId: String) {}
+    override suspend fun haImage(pathOrUrl: String): ImageBitmap? = null
 }
 
 @Composable

@@ -12,8 +12,10 @@ import br.smarthome.launcher.designsystem.RowDivider
 import br.smarthome.launcher.designsystem.ScreenScaffold
 import br.smarthome.launcher.designsystem.SettingsGroup
 import br.smarthome.launcher.designsystem.SliderRow
+import br.smarthome.launcher.designsystem.SwitchRow
 import br.smarthome.launcher.model.Accents
 import br.smarthome.launcher.model.FontChoice
+import br.smarthome.launcher.model.OledProtection
 import br.smarthome.launcher.model.ThemeMode
 
 private val backgroundPresets = listOf(0xFF000000, 0xFF0B0C0F, 0xFF111827, 0xFF0F172A, 0xFF1C1917, 0xFF052E2B, 0xFFF5F5F4, 0xFFE2E8F0)
@@ -23,7 +25,9 @@ private val textPresets = listOf(0xFFF2F4F7, 0xFFFFFFFF, 0xFFE5E7EB, 0xFFFDE68A,
 @Composable
 fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val t = theme ?: return
+    val oled = settings?.oled ?: OledProtection()
     ScreenScaffold(title = "Aparência", subtitle = "Vale para o perfil ativo", onBack = onBack) {
         SettingsGroup("Tema") {
             ChoiceRow("Modo", ThemeMode.entries, t.mode, { it.label }, { m -> viewModel.updateTheme { it.copy(mode = m) } })
@@ -49,6 +53,23 @@ fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             RowDivider()
             CommittedSlider("Arredondamento", t.cornerRadiusDp, 0f..48f, { "${it.toInt()} dp" }) { v ->
                 viewModel.updateTheme { it.copy(cornerRadiusDp = v) }
+            }
+        }
+        SettingsGroup("Proteção da tela (OLED)") {
+            SwitchRow(
+                "Deslocar a tela aos poucos", oled.pixelShift, { v -> viewModel.updateOled { it.copy(pixelShift = v) } },
+                subtitle = "Move a tela inicial 3 dp a cada ${oled.shiftMinutes} min, em ciclo, para nada ficar sempre no mesmo pixel",
+            )
+            RowDivider()
+            SwitchRow(
+                "Protetor de tela", oled.screensaver, { v -> viewModel.updateOled { it.copy(screensaver = v) } },
+                subtitle = "Sem toques, a tela fica preta com um relógio pequeno que muda de lugar; um toque volta",
+            )
+            if (oled.screensaver) {
+                ChoiceRow(
+                    "Depois de", listOf(2, 5, 10, 30, 60), oled.screensaverAfterMinutes, { if (it < 60) "$it min" else "1 h" },
+                    { v -> viewModel.updateOled { it.copy(screensaverAfterMinutes = v) } },
+                )
             }
         }
     }

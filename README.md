@@ -29,6 +29,8 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Papel de parede:** foto da galeria ou da câmera, ou um dos fundos do app; enquadramento,
   desfoque, brilho, contraste e escurecimento; troca automática por horário. Os cartões ganham
   vidro fosco de verdade sobre o fundo.
+- **Perfis e backup:** vários perfis com troca rápida; backup e restauração num arquivo .zip.
+- **Proteção para telas OLED:** deslocamento de pixels e protetor de tela.
 - **Câmeras:** widgets ao vivo, central com mosaicos, tela cheia com vídeo HLS (ou MJPEG) e
   abertura automática por alertas.
 - **Brilho inteligente:** regras por horário, luz ambiente, lâmpadas e sensores do Home

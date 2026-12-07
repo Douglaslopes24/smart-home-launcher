@@ -44,6 +44,7 @@ import br.smarthome.launcher.model.ProtectedAction
 import br.smarthome.launcher.model.SecuritySettings
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeMode
+import br.smarthome.launcher.model.activateProfile
 import br.smarthome.launcher.model.updateActiveProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -178,6 +179,17 @@ class HomeViewModel(
     fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
 
     suspend fun loadWallpaper(name: String): ImageBitmap? = wallpapers.load(name)?.asImageBitmap()
+
+    // ------------------------------------------------------------ perfis
+
+    /** (id, nome) dos perfis, para a troca rápida. */
+    val profiles: StateFlow<List<Pair<String, String>>> = layoutRepository.document
+        .map { doc -> doc?.profiles?.map { it.id to it.name }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun activateProfile(id: String) {
+        viewModelScope.launch { layoutRepository.update { it.activateProfile(id) } }
+    }
 
     // ------------------------------------------------------------ câmeras
 

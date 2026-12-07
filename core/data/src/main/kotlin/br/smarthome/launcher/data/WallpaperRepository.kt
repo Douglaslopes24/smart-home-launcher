@@ -55,6 +55,23 @@ class WallpaperRepository(private val context: Context) {
         BitmapFactory.decodeFile(file.path)?.also { synchronized(cache) { cache.put(name, it) } }
     }
 
+    /** Conteúdo de uma foto salva (para o backup); null se o nome é inválido ou o arquivo sumiu. */
+    fun bytesOf(name: String): ByteArray? {
+        if (!VALID_NAME.matches(name)) return null
+        return File(dir, name).takeIf { it.isFile }?.readBytes()
+    }
+
+    /** Grava uma foto vinda de um backup. Nomes fora do padrão do app são recusados. */
+    fun restore(name: String, bytes: ByteArray): Boolean {
+        if (!VALID_NAME.matches(name)) return false
+        dir.mkdirs()
+        File(dir, name).writeBytes(bytes)
+        synchronized(cache) { cache.remove(name) }
+        return true
+    }
+
+    fun isValidName(name: String): Boolean = VALID_NAME.matches(name)
+
     /** Endereço onde o app de câmera grava a foto tirada (o arquivo é temporário). */
     fun captureUri(): Uri {
         captureDir.mkdirs()

@@ -6,6 +6,7 @@ import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.model.AppSettings
 import br.smarthome.launcher.model.LauncherBehavior
+import br.smarthome.launcher.model.OledProtection
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeSettings
 import br.smarthome.launcher.model.updateActiveProfile
@@ -34,6 +35,10 @@ class SettingsViewModel(
 
     fun updateLauncher(transform: (LauncherBehavior) -> LauncherBehavior) {
         viewModelScope.launch { settingsRepository.update { it.copy(launcher = transform(it.launcher)) } }
+    }
+
+    fun updateOled(transform: (OledProtection) -> OledProtection) {
+        viewModelScope.launch { settingsRepository.update { it.copy(oled = transform(it.oled)) } }
     }
 
     fun updateSideHandle(transform: (SideHandleSettings) -> SideHandleSettings) {

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -69,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -120,8 +123,11 @@ import br.smarthome.launcher.model.CameraSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
+import br.smarthome.launcher.model.OledProtection
+import br.smarthome.launcher.model.PixelShift
 import br.smarthome.launcher.model.ProtectedAction
 import br.smarthome.launcher.model.ScreenOrientation
+import br.smarthome.launcher.model.Screensaver as ScreensaverMotion
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeMode
 import br.smarthome.launcher.model.WallpaperKind
@@ -180,6 +186,7 @@ fun HomeScreen(
     val security by viewModel.securitySettings.collectAsStateWithLifecycle()
     val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
     val effectiveDisplay by viewModel.effectiveDisplay.collectAsStateWithLifecycle()
+    val profileList by viewModel.profiles.collectAsStateWithLifecycle()
 
     /** Executa [block] direto ou depois do PIN, conforme o modo bloqueado. */
     fun guarded(action: ProtectedAction, block: () -> Unit) {
@@ -297,6 +304,24 @@ fun HomeScreen(
         }
     }
 
+    // Proteção OLED: deslocamento em ciclo e protetor de tela depois de um tempo sem toque.
+    val oled = appSettings?.oled ?: OledProtection()
+    val minuteNow = rememberNow(TickPrecision.MINUTE)
+    val shift by remember(oled.pixelShift, oled.shiftMinutes) {
+        derivedStateOf {
+            if (!oled.pixelShift) 0 to 0 else PixelShift.offsetAt(minuteNow.value.toInstant().toEpochMilli(), oled.shiftMinutes)
+        }
+    }
+    var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var saverOn by remember { mutableStateOf(false) }
+    val saverBlocked = editing || viewer != null || cameraCenterOpen || alerts.isNotEmpty() || pinRequest != null
+    LaunchedEffect(lastTouch, oled.screensaver, oled.screensaverAfterMinutes, saverBlocked) {
+        saverOn = false
+        if (!oled.screensaver || saverBlocked) return@LaunchedEffect
+        delay(oled.screensaverAfterMinutes * 60_000L)
+        saverOn = true
+    }
+
     val currentPage = pages.getOrNull(pagerState.currentPage)
     val selected = currentPage?.widgets?.firstOrNull { it.id == selectedId }
 
@@ -349,6 +374,15 @@ fun HomeScreen(
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
+                    // Qualquer toque conta como uso (para o protetor de tela), sem atrapalhar os gestos.
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                lastTouch = System.currentTimeMillis()
+                            }
+                        }
+                    }
                     .then(
                         if (editing) Modifier else Modifier
                             .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
@@ -378,7 +412,7 @@ fun HomeScreen(
                     state = pagerState,
                     key = { pages.getOrNull(it)?.id ?: it },
                     userScrollEnabled = !editing,
-                    modifier = Modifier.fillMaxSize().windowInsetsPadding(canvasInsets),
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(canvasInsets).offset(shift.first.dp, shift.second.dp),
                 ) { index ->
                     val page = pages.getOrNull(index) ?: return@HorizontalPager
                     if (editing && !preview && index == pagerState.currentPage) {
@@ -534,6 +568,7 @@ fun HomeScreen(
                         canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
                         themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
                         brightnessRule = effectiveDisplay.ruleName,
+                        profiles = profileList, activeProfileId = ui.profile.id,
                         lock = when {
                             !hasPin -> LockState.NO_PIN
                             security.locked -> LockState.LOCKED
@@ -557,6 +592,7 @@ fun HomeScreen(
                             override fun openSettings() = guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenSettings() }
                             override fun openWallpaper() = guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenWallpaperSettings() }
                             override fun toggleLock() = toggleLock()
+override fun switchProfile(id: String) = guarded(ProtectedAction.EDIT) { viewModel.activateProfile(id) }
                         }
                     }
                     QuickPanel(
@@ -662,6 +698,10 @@ fun HomeScreen(
                         hlsUrl = viewModel::cameraHls,
                         onClose = { viewer = null },
                     )
+                }
+
+                if (saverOn && !saverBlocked) {
+                    Screensaver(minuteNow.value, onWake = { lastTouch = System.currentTimeMillis() })
                 }
 
                 // Tela escura: preta por cima de tudo, menos dos alertas; um toque acende.
@@ -794,4 +834,29 @@ private fun PinPrompt(request: PinRequest, verify: suspend (String) -> PinCheck,
         },
         onDismiss = { onDone(false) },
     )
+}
+
+/** Protetor de tela OLED: preto, com hora e data pequenas que mudam de lugar a cada minuto. */
+@Composable
+private fun Screensaver(now: java.time.ZonedDateTime, onWake: () -> Unit) {
+    val (fx, fy) = ScreensaverMotion.positionAt(now.toInstant().toEpochMilli())
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) { detectTapGestures { onWake() } }
+            .semantics { contentDescription = "Protetor de tela. Toque para voltar" },
+    ) {
+        val locale = java.util.Locale.getDefault()
+        Column(
+            Modifier.offset(x = maxWidth * fx - 70.dp, y = maxHeight * fy - 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("%02d:%02d".format(now.hour, now.minute), style = MaterialTheme.typography.displaySmall, color = Color.White.copy(alpha = 0.45f))
+            Text(
+                now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM", locale)),
+                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.35f),
+            )
+        }
+    }
 }

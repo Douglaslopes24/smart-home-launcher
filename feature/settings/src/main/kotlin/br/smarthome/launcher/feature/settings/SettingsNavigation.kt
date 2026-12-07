@@ -7,12 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.Composable
@@ -32,6 +34,9 @@ import br.smarthome.launcher.feature.settings.brightness.SmartBrightnessViewMode
 import br.smarthome.launcher.feature.settings.ha.EntitiesScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
+import br.smarthome.launcher.feature.settings.profiles.BackupScreen
+import br.smarthome.launcher.feature.settings.profiles.ProfilesScreen
+import br.smarthome.launcher.feature.settings.profiles.ProfilesViewModel
 import br.smarthome.launcher.feature.settings.security.SecurityScreen
 import br.smarthome.launcher.feature.settings.security.SecurityViewModel
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperScreen
@@ -46,6 +51,8 @@ enum class SettingsSection(val title: String, val subtitle: String, val icon: Im
     BRIGHTNESS("Brilho inteligente", "Regras por horário, luz ambiente, entidades do HA e bateria", Icons.Filled.BrightnessAuto),
     LAUNCHER("Launcher", "Launcher padrão, tela cheia, orientação", Icons.Filled.Home),
     SECURITY("Segurança", "PIN, modo bloqueado e quiosque", Icons.Filled.Security),
+    PROFILES("Perfis", "Conjuntos de páginas, tema e fundos; troca rápida", Icons.Filled.People),
+    BACKUP("Backup", "Salvar e restaurar a configuração da central", Icons.Filled.Backup),
     ABOUT("Informações do app", "Versão, aparelho e licença", Icons.Filled.Info),
 }
 
@@ -61,6 +68,7 @@ fun SettingsRoute(
     alertsViewModel: AlertsViewModel,
     securityViewModel: SecurityViewModel,
     brightnessViewModel: SmartBrightnessViewModel,
+    profilesViewModel: ProfilesViewModel,
     initialSection: SettingsSection?,
     onExit: () -> Unit,
 ) {
@@ -94,6 +102,8 @@ fun SettingsRoute(
             SettingsSection.BRIGHTNESS -> SmartBrightnessScreen(brightnessViewModel, back)
             SettingsSection.LAUNCHER -> LauncherSettingsScreen(viewModel, back)
             SettingsSection.SECURITY -> SecurityScreen(securityViewModel, back)
+            SettingsSection.PROFILES -> ProfilesScreen(profilesViewModel, back)
+            SettingsSection.BACKUP -> BackupScreen(profilesViewModel, back)
             SettingsSection.ABOUT -> AboutScreen(back)
         }
     }

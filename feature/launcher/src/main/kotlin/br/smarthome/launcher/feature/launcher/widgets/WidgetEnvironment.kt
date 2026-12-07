@@ -51,6 +51,9 @@ interface WidgetEnvironment {
 
     /** Abre a câmera em tela cheia. */
     fun openCamera(entityId: String)
+
+    /** Imagem do Home Assistant (capa de mídia, fotos /local…); null se não der para baixar. */
+    suspend fun haImage(pathOrUrl: String): ImageBitmap?
 }
 
 val LocalWidgetEnvironment = staticCompositionLocalOf<WidgetEnvironment> { error("WidgetEnvironment ausente") }

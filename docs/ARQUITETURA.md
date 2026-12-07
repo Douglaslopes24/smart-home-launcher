@@ -263,6 +263,20 @@ Regras de dependência:
 - **WebRTC** ficou de fora de propósito: a biblioteca nativa custaria ~10 MB no APK.
 - Imagens e vídeo só correm com a central na tela (`repeatOnLifecycle(STARTED)`).
 
+### Perfis, backup e OLED (etapa 11)
+
+- **Perfis** (`Profiles.kt`): operações puras sobre o documento; duplicar gera ids novos para
+  páginas e widgets (nada compartilhado); o último perfil nunca é removido.
+- **Backup** (`BackupCodec` + `BackupRepository`): `backup.json` versionado (versão mais nova é
+  recusada com explicação) + `wallpapers/*.jpg`, gravado pelo seletor de arquivos do Android
+  (sem permissão de armazenamento). Na leitura, só nomes esperados são aceitos, com limites de
+  quantidade e tamanho (contra arquivos malformados ou "bombas" de zip); nada é gravado antes de
+  o usuário ver o resumo e confirmar. Token e PIN ficam no cofre e não entram; ao restaurar,
+  `merge` mantém o que é do aparelho.
+- **OLED**: `PixelShift` percorre 9 posições (±3 dp) a cada N minutos — recompõe só quando o
+  deslocamento muda; o protetor de tela usa a última interação observada na passagem inicial
+  dos toques (sem consumir nada) e não liga com câmeras, editor, PIN ou alertas na tela.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |

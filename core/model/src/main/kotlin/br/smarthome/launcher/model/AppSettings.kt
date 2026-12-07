@@ -17,6 +17,7 @@ data class AppSettings(
     val security: SecuritySettings = SecuritySettings(),
     val brightness: SmartBrightnessSettings = SmartBrightnessSettings(),
     val cameras: CameraSettings = CameraSettings(),
+    val oled: OledProtection = OledProtection(),
 )
 
 /** Preferências do editor da tela inicial. */

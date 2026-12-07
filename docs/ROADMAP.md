@@ -62,8 +62,7 @@ na interface — nada de botões sem ação).
       na descoberta primeiro), troca de entidade, nome exibido e opções por tipo
 - [x] Falhas ao acionar aparecem num aviso; o widget explica quando o HA não está configurado,
       a conexão caiu ou a entidade não existe
-- [ ] Capa do que está tocando no widget de mídia — o carregamento autenticado de imagens já
-      existe (etapa 7); falta ligá-lo ao widget de mídia
+- [x] Capa do que está tocando no widget de mídia (entregue na etapa 11)
 
 ## Etapa 5 — Painéis ✅
 - [x] Painel rápido ao deslizar para baixo (ou pelo menu): conexão com o Home Assistant (verde,
@@ -144,5 +143,11 @@ na interface — nada de botões sem ação).
       com a latência de alguns segundos (HLS) ou menos de 1 s (MJPEG)
 - [x] Vídeo ao vivo da câmera no alerta (pendência da etapa 7)
 
-## Etapa 11 — Perfis e backup
-- [ ] Vários perfis, exportar/importar layouts, proteção contra retenção de imagem (OLED)
+## Etapa 11 — Perfis, backup e OLED ✅
+- [x] Vários perfis (páginas, tema e fundos próprios): criar, duplicar, renomear, reordenar,
+      excluir e trocar — inclusive pelo painel rápido
+- [x] Backup em .zip (configuração + fotos dos fundos) no lugar que o usuário escolher;
+      restauração com resumo antes de confirmar; token do HA e PIN nunca entram no arquivo;
+      segurança, nome da central e brilho do aparelho todo continuam os do aparelho
+- [x] Proteção OLED: deslocamento de 3 dp em ciclo e protetor de tela (relógio que muda de lugar)
+- [x] Capa do que está tocando no widget de mídia (pendência da etapa 4)

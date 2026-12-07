@@ -120,6 +120,9 @@ data class QuickPanelState(
     val lock: LockState = LockState.NO_PIN,
     /** Regra de brilho inteligente valendo agora (null = brilho manual). */
     val brightnessRule: String? = null,
+    /** (id, nome) dos perfis; a troca aparece com mais de um. */
+    val profiles: List<Pair<String, String>> = emptyList(),
+    val activeProfileId: String? = null,
 )
 
 enum class LockState { NO_PIN, UNLOCKED, LOCKED }
@@ -148,6 +151,8 @@ interface QuickPanelActions {
 
     /** Bloqueia, libera (com PIN) ou leva à configuração do PIN. */
     fun toggleLock()
+
+    fun switchProfile(id: String)
 }
 
 /**
@@ -196,6 +201,10 @@ fun QuickPanel(state: QuickPanelState, actions: QuickPanelActions, sheetModifier
                     HomeAssistantCard(state.ha, actions)
                     BrightnessSection(state, actions)
                     Tiles(state, actions, columns)
+                    if (state.profiles.size > 1 && state.activeProfileId != null) {
+                        val names = state.profiles.toMap()
+                        ChoiceRow("Perfil", state.profiles.map { it.first }, state.activeProfileId, { names[it] ?: it }, actions::switchProfile)
+                    }
                     ChoiceRow(
                         "Tema", ThemeMode.entries, state.themeMode, { it.label }, actions::setThemeMode,
                         subtitle = if (state.display.nightMode) "No modo noturno a central usa o preto absoluto" else null,

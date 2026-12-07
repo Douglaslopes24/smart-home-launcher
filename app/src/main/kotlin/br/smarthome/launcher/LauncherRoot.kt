@@ -38,6 +38,7 @@ import br.smarthome.launcher.feature.settings.SettingsViewModel
 import br.smarthome.launcher.feature.settings.alerts.AlertsViewModel
 import br.smarthome.launcher.feature.settings.brightness.SmartBrightnessViewModel
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
+import br.smarthome.launcher.feature.settings.profiles.ProfilesViewModel
 import br.smarthome.launcher.feature.settings.security.SecurityViewModel
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperViewModel
 import br.smarthome.launcher.model.LauncherBehavior
@@ -70,6 +71,9 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     })
     val alertsViewModel: AlertsViewModel = viewModel(factory = viewModelFactory {
         initializer { AlertsViewModel(container.settingsRepository, container.alertCenter, container.deviceStatus.info.model) }
+    })
+    val profilesViewModel: ProfilesViewModel = viewModel(factory = viewModelFactory {
+        initializer { ProfilesViewModel(container.layoutRepository, container.backups) }
     })
     val brightnessViewModel: SmartBrightnessViewModel = viewModel(factory = viewModelFactory {
         initializer { SmartBrightnessViewModel(container.settingsRepository, container.brightness, container.homeAssistant) }
@@ -112,7 +116,7 @@ onOpenSecuritySettings = { settingsSection = SettingsSection.SECURITY; screen = 
                 enter = slideInVertically { it / 8 } + fadeIn(),
                 exit = slideOutVertically { it / 8 } + fadeOut(),
             ) {
-                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, securityViewModel, brightnessViewModel, settingsSection, onExit = { screen = Screen.HOME })
+                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, securityViewModel, brightnessViewModel, profilesViewModel, settingsSection, onExit = { screen = Screen.HOME })
             }
         }
     }

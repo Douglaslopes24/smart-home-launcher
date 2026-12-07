@@ -1,5 +1,6 @@
 package br.smarthome.launcher.feature.launcher.widgets
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -38,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +75,7 @@ import br.smarthome.launcher.ha.coverPosition
 import br.smarthome.launcher.ha.isOn
 import br.smarthome.launcher.ha.rgbColor
 import br.smarthome.launcher.ha.sameAs
+import br.smarthome.launcher.ha.string
 import br.smarthome.launcher.model.ActionSpec
 import br.smarthome.launcher.model.AlarmSpec
 import br.smarthome.launcher.model.ClimateSpec
@@ -360,6 +366,9 @@ fun MediaWidget(spec: MediaSpec) = EntityGate(spec) { entity ->
         else -> EntityFormatting.state(entity)
     }
     val detail = listOfNotNull(if (info.off) null else info.artist, info.source).joinToString(" · ").ifEmpty { name }
+    // Capa do que está tocando (entity_picture, servida pelo próprio HA).
+    val picture = if (info.off) null else entity.attributes.string("entity_picture")
+    val artwork by produceState<ImageBitmap?>(null, picture) { value = picture?.let { env.haImage(it) } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxHeight = maxHeight
@@ -382,7 +391,13 @@ fun MediaWidget(spec: MediaSpec) = EntityGate(spec) { entity ->
             }
         }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            IconBubble(icon, info.playing, min(boxHeight * 0.6f, 56.dp))
+            val artSize = min(boxHeight * 0.6f, 56.dp)
+            val art = artwork
+            if (art != null) {
+                Image(art, "Capa", contentScale = ContentScale.Crop, modifier = Modifier.size(artSize).clip(RoundedCornerShape(12.dp)))
+            } else {
+                IconBubble(icon, info.playing, artSize)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 AutoSizeText(headline, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 24.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
