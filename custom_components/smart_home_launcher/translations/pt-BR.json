@@ -1,0 +1,151 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart Home Launcher",
+        "description": "Adiciona a ação de alertas para as centrais Android (Smart Home Launcher)."
+      }
+    },
+    "abort": {
+      "already_configured": "A integração já está configurada.",
+      "single_instance_allowed": "A integração já está configurada."
+    }
+  },
+  "entity": {
+    "event": {
+      "alerts": {
+        "name": "Alertas",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alert": "Alerta",
+              "clear": "Apagar"
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "priority": {
+      "options": {
+        "low": "Baixa",
+        "normal": "Normal",
+        "high": "Alta",
+        "critical": "Crítica"
+      }
+    },
+    "sound": {
+      "options": {
+        "default": "Padrão",
+        "alarm": "Alarme",
+        "none": "Nenhum"
+      }
+    },
+    "style": {
+      "options": {
+        "banner": "Faixa",
+        "card": "Cartão",
+        "fullscreen": "Tela cheia"
+      }
+    },
+    "animation": {
+      "options": {
+        "slide": "Deslizar",
+        "fade": "Esmaecer",
+        "scale": "Expandir",
+        "pulse": "Pulsar"
+      }
+    }
+  },
+  "services": {
+    "send_alert": {
+      "name": "Enviar alerta",
+      "description": "Mostra um alerta nas centrais Android.",
+      "fields": {
+        "title": {
+          "name": "Título",
+          "description": "Texto em destaque do alerta."
+        },
+        "message": {
+          "name": "Mensagem",
+          "description": "Texto do alerta."
+        },
+        "priority": {
+          "name": "Prioridade",
+          "description": "Crítica fica até alguém fechar e toca o som de alarme."
+        },
+        "icon": {
+          "name": "Ícone",
+          "description": "Ícone mdi (a central escolhe o mais parecido)."
+        },
+        "image": {
+          "name": "Imagem",
+          "description": "Caminho no Home Assistant (/local/...) ou URL."
+        },
+        "camera": {
+          "name": "Câmera",
+          "description": "Imagem da câmera, atualizada enquanto o alerta estiver na tela."
+        },
+        "sound": {
+          "name": "Som",
+          "description": "Som do aparelho a tocar."
+        },
+        "duration": {
+          "name": "Duração",
+          "description": "Segundos na tela; 0 = até fechar."
+        },
+        "style": {
+          "name": "Estilo",
+          "description": "Faixa, cartão ou tela cheia."
+        },
+        "animation": {
+          "name": "Animação",
+          "description": "Como o alerta aparece."
+        },
+        "color": {
+          "name": "Cor",
+          "description": "Cor em hexadecimal (#RRGGBB)."
+        },
+        "actions": {
+          "name": "Botões",
+          "description": "Até 4: title e, opcionalmente, service, data, open e dismiss."
+        },
+        "open": {
+          "name": "Abrir",
+          "description": "O que abrir junto: entidade (controles), camera.x, page:2, panel:quick ou panel:shortcuts."
+        },
+        "tag": {
+          "name": "Etiqueta",
+          "description": "Alertas com a mesma etiqueta se substituem."
+        },
+        "targets": {
+          "name": "Centrais",
+          "description": "Nomes das centrais que devem mostrar; vazio = todas."
+        },
+        "id": {
+          "name": "Id",
+          "description": "Identificador do alerta (gerado se vazio)."
+        }
+      }
+    },
+    "clear_alert": {
+      "name": "Apagar alerta",
+      "description": "Tira da tela alertas enviados antes.",
+      "fields": {
+        "tag": {
+          "name": "Etiqueta",
+          "description": "Apaga os alertas com esta etiqueta."
+        },
+        "id": {
+          "name": "Id",
+          "description": "Apaga o alerta com este id."
+        },
+        "targets": {
+          "name": "Centrais",
+          "description": "Só nestas centrais; vazio = todas."
+        }
+      }
+    }
+  }
+}

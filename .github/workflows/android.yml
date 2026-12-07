@@ -67,3 +67,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: out/*.apk
+
+  # Integração para o Home Assistant (HACS): carregada num Home Assistant de verdade em teste.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Dependências de teste
+        run: pip install pytest-homeassistant-custom-component pyyaml
+
+      - name: Testes da integração
+        run: pytest -q integration_tests -p no:cacheprovider

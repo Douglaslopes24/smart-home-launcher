@@ -1,6 +1,9 @@
 package br.smarthome.launcher
 
 import android.content.Context
+import br.smarthome.launcher.data.AlertCenter
+import br.smarthome.launcher.data.AlertSounds
+import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
@@ -13,6 +16,7 @@ import br.smarthome.launcher.data.WallpaperRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Grafo de dependências. Cada repositório existe uma única vez e vive enquanto o processo
@@ -33,4 +37,9 @@ class AppContainer(context: Context) {
     val deviceStatus = DeviceStatusMonitor(appContext, appScope)
     val systemBrightness = SystemBrightness(appContext)
     val wallpapers = WallpaperRepository(appContext)
+    val alertCenter = AlertCenter(appContext, appScope, homeAssistant, settingsRepository, defaultDeviceName = DeviceInfo.current().model)
+    val alertSounds = AlertSounds(appContext)
+
+    /** A central está na tela (atividade iniciada). Atualizado pela MainActivity. */
+    val visible = MutableStateFlow(false)
 }

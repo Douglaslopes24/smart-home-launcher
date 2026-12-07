@@ -78,6 +78,8 @@ import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.WallpaperBackground
 import br.smarthome.launcher.designsystem.launcherBackground
+import br.smarthome.launcher.feature.launcher.alerts.AlertOverlay
+import br.smarthome.launcher.feature.launcher.alerts.AlertOverlayActions
 import br.smarthome.launcher.feature.launcher.controls.EntityControlsSheet
 import br.smarthome.launcher.feature.launcher.drawer.AppDrawer
 import br.smarthome.launcher.feature.launcher.editor.EditableCanvas
@@ -98,6 +100,9 @@ import br.smarthome.launcher.feature.launcher.widgets.PageCanvas
 import br.smarthome.launcher.feature.launcher.widgets.TickPrecision
 import br.smarthome.launcher.feature.launcher.widgets.orientationOf
 import br.smarthome.launcher.feature.launcher.widgets.rememberNow
+import br.smarthome.launcher.model.Alert
+import br.smarthome.launcher.model.AlertAction
+import br.smarthome.launcher.model.AlertSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
@@ -194,6 +199,10 @@ fun HomeScreen(
             else -> quickOpen = false
         }
     }
+    // Alertas: "voltar" fecha o da vez (declarado depois dos outros, tem precedência).
+    val alerts by viewModel.alerts.collectAsStateWithLifecycle()
+    BackHandler(enabled = alerts.isNotEmpty()) { alerts.firstOrNull()?.let { viewModel.dismissAlert(it.alert.id) } }
+
     fun runHandleAction(action: HandleAction) {
         when (action) {
             HandleAction.SHORTCUTS -> sideOpen = true
@@ -246,6 +255,27 @@ fun HomeScreen(
     }
     val wallpaperImage by produceState<ImageBitmap?>(null, wallpaper.kind, wallpaper.imageFile) {
         value = wallpaper.imageFile?.takeIf { wallpaper.kind == WallpaperKind.IMAGE }?.let { viewModel.loadWallpaper(it) }
+    }
+
+    fun openTarget(target: String) {
+        val t = target.trim()
+        when {
+            t.startsWith("page:") -> t.removePrefix("page:").trim().toIntOrNull()?.let { n ->
+                scope.launch { pagerState.animateScrollToPage((n - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) }
+            }
+            t == "panel:quick" -> quickOpen = true
+            t == "panel:shortcuts" -> sideOpen = true
+            t.startsWith("camera.") -> Unit // a câmera aparece no próprio alerta
+            '.' in t -> controlsFor = t.removePrefix("entity:")
+        }
+    }
+    // Abre o que o alerta pediu, uma vez por alerta.
+    val openedForAlert = remember { mutableSetOf<String>() }
+    val topAlert = alerts.firstOrNull()?.alert
+    LaunchedEffect(topAlert?.id) {
+        val alert = topAlert ?: return@LaunchedEffect
+        val target = alert.open ?: return@LaunchedEffect
+        if (openedForAlert.add(alert.id)) openTarget(target)
     }
 
     val environment = remember(viewModel) {
@@ -524,6 +554,17 @@ fun HomeScreen(
                         onClose = { drawerOpen = false },
                     )
                 }
+
+                // Alertas por cima de tudo (inclusive do editor e da gaveta).
+                val alertActions = remember(viewModel) {
+                    object : AlertOverlayActions {
+                        override fun dismiss(alert: Alert) = viewModel.dismissAlert(alert.id)
+                        override suspend fun run(alert: Alert, action: AlertAction) = viewModel.runAlertAction(alert, action)
+                        override fun open(target: String) = openTarget(target)
+                        override suspend fun loadImage(pathOrUrl: String) = viewModel.loadHaImage(pathOrUrl)
+                    }
+                }
+                AlertOverlay(alerts, appSettings?.alerts ?: AlertSettings(), alertActions)
             }
         }
     }

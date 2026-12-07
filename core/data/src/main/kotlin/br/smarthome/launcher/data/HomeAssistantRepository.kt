@@ -1,5 +1,7 @@
 package br.smarthome.launcher.data
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.Forecasts
@@ -12,6 +14,7 @@ import br.smarthome.launcher.ha.HaRegistry
 import br.smarthome.launcher.ha.HaSubscription
 import br.smarthome.launcher.ha.HaUrl
 import br.smarthome.launcher.model.HomeAssistantSettings
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Ponte entre as configurações do usuário e a conexão com o Home Assistant:
@@ -161,6 +166,48 @@ class HomeAssistantRepository(
     /** Endereço da sessão conectada (para montar URLs de imagens). */
     fun connectedBaseUrl(): String? = (state.value as? HaConnectionState.Connected)?.url
 
+    /**
+     * Imagem do Home Assistant ("/api/camera_proxy/camera.x", "/local/foto.jpg") ou de uma URL
+     * completa. O token só é enviado ao próprio servidor do HA — nunca a outro endereço.
+     * Reduzida para no máximo [maxSide] px; null se não der para baixar ou decodificar.
+     */
+    suspend fun fetchImage(pathOrUrl: String, maxSide: Int = 1280): Bitmap? = withContext(Dispatchers.IO) {
+        val base = connectedBaseUrl()?.toHttpUrlOrNull()
+        val url = when {
+            pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://") -> pathOrUrl.toHttpUrlOrNull()
+            base != null -> base.resolve(pathOrUrl)
+            else -> null
+        } ?: return@withContext null
+        val sameServer = base != null && url.scheme == base.scheme && url.host == base.host && url.port == base.port
+        val request = Request.Builder().url(url).apply {
+            if (sameServer) currentToken()?.let { header("Authorization", "Bearer $it") }
+        }.build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body ?: return@withContext null
+                if (body.contentLength() > MAX_IMAGE_BYTES) return@withContext null
+                val bytes = body.source().use { source ->
+                    source.request(MAX_IMAGE_BYTES + 1)
+                    if (source.buffer.size > MAX_IMAGE_BYTES) return@withContext null
+                    source.buffer.readByteArray()
+                }
+                decodeSampled(bytes, maxSide)
+            }
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    private fun decodeSampled(bytes: ByteArray, maxSide: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
     private fun buildConfig(ha: HomeAssistantSettings, token: String?, localCapable: Boolean): HaClientConfig? {
         if (token.isNullOrBlank()) return null
         val local = HaUrl.normalize(ha.localUrl)
@@ -175,5 +222,8 @@ class HomeAssistantRepository(
 
     private companion object {
         const val TOKEN_KEY = "ha_token"
+
+        /** Teto de download de uma imagem (uma foto grande de câmera tem ~1–3 MB). */
+        const val MAX_IMAGE_BYTES = 10L * 1024 * 1024
     }
 }

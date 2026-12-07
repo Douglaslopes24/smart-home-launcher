@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.smarthome.launcher.data.AlertCenter
 import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.BatteryStatus
 import br.smarthome.launcher.data.DeviceInfo
@@ -25,6 +26,9 @@ import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.ha.HaException
+import br.smarthome.launcher.model.ActiveAlert
+import br.smarthome.launcher.model.Alert
+import br.smarthome.launcher.model.AlertAction
 import br.smarthome.launcher.model.AppSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.LauncherBehavior
@@ -63,6 +67,7 @@ class HomeViewModel(
     private val deviceStatus: DeviceStatusMonitor,
     private val systemBrightness: SystemBrightness,
     private val wallpapers: WallpaperRepository,
+    private val alertCenter: AlertCenter,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -161,6 +166,17 @@ class HomeViewModel(
     fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
 
     suspend fun loadWallpaper(name: String): ImageBitmap? = wallpapers.load(name)?.asImageBitmap()
+
+    // ------------------------------------------------------------ alertas
+
+    val alerts: StateFlow<List<ActiveAlert>> = alertCenter.active
+
+    fun dismissAlert(id: String) = alertCenter.dismiss(id)
+
+    suspend fun runAlertAction(alert: Alert, action: AlertAction): Result<Unit> = alertCenter.runAction(alert, action)
+
+    /** Imagem do HA (câmera, /local…) para alertas; o token só vai para o próprio servidor. */
+    suspend fun loadHaImage(pathOrUrl: String): ImageBitmap? = homeAssistant.fetchImage(pathOrUrl)?.asImageBitmap()
 
     private val _brightnessPreview = MutableStateFlow<Float?>(null)
 

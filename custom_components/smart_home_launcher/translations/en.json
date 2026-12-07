@@ -1,0 +1,151 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart Home Launcher",
+        "description": "Adds the alert action for the Smart Home Launcher Android dashboards."
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured.",
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "entity": {
+    "event": {
+      "alerts": {
+        "name": "Alerts",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alert": "Alert",
+              "clear": "Clear"
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "priority": {
+      "options": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "critical": "Critical"
+      }
+    },
+    "sound": {
+      "options": {
+        "default": "Default",
+        "alarm": "Alarm",
+        "none": "None"
+      }
+    },
+    "style": {
+      "options": {
+        "banner": "Banner",
+        "card": "Card",
+        "fullscreen": "Full screen"
+      }
+    },
+    "animation": {
+      "options": {
+        "slide": "Slide",
+        "fade": "Fade",
+        "scale": "Scale",
+        "pulse": "Pulse"
+      }
+    }
+  },
+  "services": {
+    "send_alert": {
+      "name": "Send alert",
+      "description": "Shows an alert on the Android dashboards.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "Alert headline."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Alert text."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Critical stays until dismissed and plays the alarm sound."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "mdi icon (the launcher picks the closest one)."
+        },
+        "image": {
+          "name": "Image",
+          "description": "Home Assistant path (/local/...) or URL."
+        },
+        "camera": {
+          "name": "Camera",
+          "description": "Camera image, refreshed while the alert is shown."
+        },
+        "sound": {
+          "name": "Sound",
+          "description": "Device sound to play."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Seconds on screen; 0 = until dismissed."
+        },
+        "style": {
+          "name": "Style",
+          "description": "Banner, card or full screen."
+        },
+        "animation": {
+          "name": "Animation",
+          "description": "How the alert appears."
+        },
+        "color": {
+          "name": "Color",
+          "description": "Hex color (#RRGGBB)."
+        },
+        "actions": {
+          "name": "Buttons",
+          "description": "Up to 4: title and optionally service, data, open and dismiss."
+        },
+        "open": {
+          "name": "Open",
+          "description": "What to open: entity (controls), camera.x, page:2, panel:quick or panel:shortcuts."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Alerts with the same tag replace each other."
+        },
+        "targets": {
+          "name": "Launchers",
+          "description": "Names of the launchers that should show it; empty = all."
+        },
+        "id": {
+          "name": "Id",
+          "description": "Alert identifier (generated if empty)."
+        }
+      }
+    },
+    "clear_alert": {
+      "name": "Clear alert",
+      "description": "Removes previously sent alerts.",
+      "fields": {
+        "tag": {
+          "name": "Tag",
+          "description": "Removes alerts with this tag."
+        },
+        "id": {
+          "name": "Id",
+          "description": "Removes the alert with this id."
+        },
+        "targets": {
+          "name": "Launchers",
+          "description": "Only on these launchers; empty = all."
+        }
+      }
+    }
+  }
+}

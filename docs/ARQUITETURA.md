@@ -192,6 +192,33 @@ Regras de dependência:
 - **Troca por horário** recalcula o fundo a cada minuto com `derivedStateOf`: a tela só recompõe
   quando o fundo realmente muda.
 
+### Alertas (etapa 7)
+
+- **Dois caminhos de entrada**, unidos pelo id do alerta: o evento `smart_home_launcher_alert`
+  (sem instalar nada, mas o HA só deixa assinar eventos personalizados com token de
+  administrador) e a entidade de evento da integração HACS (chega como mudança de estado,
+  que qualquer usuário recebe). Eventos de entidade com mais de 10 minutos são ignorados, e o
+  último visto fica em disco — um alerta velho não reaparece ao reabrir o app.
+- **Modelo puro** (`core:model/Alerts.kt`): leitura tolerante (`AlertParser`: números como texto,
+  nomes em português ou inglês, limites de texto e de botões), fila por prioridade e etiqueta
+  (`AlertQueue`), histórico (`AlertHistory`) e preferências. Tudo testado na JVM.
+- **`AlertCenter`** (`core:data`) junta as entradas, filtra pelo nome da central (`targets`),
+  mantém a fila e o tempo de cada alerta, grava o histórico e executa os botões (a falha volta
+  para a tela). **`AlertNotifier`** (app) decide: central na tela → toca o som do Android
+  (notificação ou alarme, este repetindo até o alerta sair); fora da tela → notificação no canal
+  da prioridade, com imagem e botões (`AlertActionReceiver`), e tela cheia nos críticos quando
+  o Android permite.
+- **Em segundo plano**: um launcher costuma ficar vivo, mas o Android pode pausar a rede de
+  apps fora da tela. Com a opção ligada, `AlertConnectionService` (serviço em primeiro plano,
+  tipo `specialUse`) mantém o processo ativo; só pode ser iniciado com a central visível, então
+  é religado sempre que ela volta à tela. Sem reinício automático no boot: como tela inicial
+  padrão, a central já abre sozinha.
+- **Imagens do HA** (`HomeAssistantRepository.fetchImage`): o token vai só para o próprio
+  servidor (mesmo esquema, host e porta), nunca para uma URL de terceiros; até 10 MB, reduzidas.
+- **Integração HACS** (`custom_components/smart_home_launcher`): a validação fica em
+  `payload.py`, sem dependência do HA (testes rápidos); `test_ha.py` carrega a integração num
+  Home Assistant de verdade e confere serviços, entidade, evento, configuração e remoção.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |
@@ -200,9 +227,9 @@ Regras de dependência:
 | `ACCESS_NETWORK_STATE` | sempre | Estado da rede e escolha de endereço local/remoto. |
 | `REQUEST_DELETE_PACKAGES` | sempre | "Desinstalar" na gaveta (o sistema pede confirmação). |
 | `<queries>` MAIN/LAUNCHER | sempre | Visibilidade dos apps no Android 11+ (obrigatório para launchers). |
-| `POST_NOTIFICATIONS` | etapa de alertas | Alertas com a central em segundo plano. |
-| `FOREGROUND_SERVICE` (+ `SPECIAL_USE`) | etapa de alertas | Manter a conexão para alertas em tempo real. |
-| `RECEIVE_BOOT_COMPLETED` | etapa de alertas | Retomar a conexão após reiniciar. |
+| `POST_NOTIFICATIONS` (concedida pelo usuário, Android 13+) | alertas | Alertas como notificação com a central fora da tela. |
+| `USE_FULL_SCREEN_INTENT` (o usuário permite no Android 14+) | alertas | Alertas críticos abrem a central por cima de outros apps. |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | alertas, opcional | Manter a conexão com o HA com outro app na frente (notificação fixa). |
 | `ACCESS_WIFI_STATE` | sempre (normal, sem pedido) | Painel rápido: saber se o Wi-Fi está ligado. |
 | `BLUETOOTH` (até Android 11) | sempre (normal, sem pedido) | Painel rápido: saber se o Bluetooth está ligado. |
 | `WRITE_SETTINGS` (concedida pelo usuário) | opcional | Brilho do aparelho todo; sem ela, o brilho vale só com a central visível. |

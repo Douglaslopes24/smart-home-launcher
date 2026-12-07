@@ -89,10 +89,21 @@ na interface — nada de botões sem ação).
 - [x] Fundo por perfil e troca por horário (intervalos, inclusive atravessando a meia-noite)
 - [x] Fotos que deixaram de ser usadas são apagadas ao sair da central
 
-## Etapa 7 — Alertas
-- [ ] Alertas do Home Assistant na tela (título, mensagem, imagem, câmera, som, prioridade, botões)
-- [ ] Serviço em primeiro plano + notificações; histórico
-- [ ] Integração personalizada para Home Assistant (HACS)
+## Etapa 7 — Alertas ✅
+- [x] Alertas do Home Assistant na tela: título, mensagem, ícone, imagem, câmera (imagem
+      atualizada a cada 2 s), som, prioridade, duração, estilo (faixa, cartão, tela cheia),
+      animação, cor, até 4 botões (serviço do HA, abrir algo, fechar), etiqueta e centrais de destino
+- [x] Abrir junto com o alerta: controles de uma entidade, câmera, página ou painel
+- [x] Fila por prioridade; alertas com a mesma etiqueta se substituem; o HA pode apagá-los
+- [x] Aparência personalizável (estilo, posição, animação, tempo, sons, críticos em tela cheia)
+      e alerta de teste
+- [x] Fora da tela: notificação por prioridade (com botões e imagem), críticos em tela cheia
+      quando o Android permite, conexão em segundo plano opcional (serviço em primeiro plano)
+- [x] Histórico dos 200 últimos alertas, com o que aconteceu com cada um
+- [x] Integração "Smart Home Launcher" para o Home Assistant (HACS): ações `send_alert` e
+      `clear_alert` com validação, entidade de evento que funciona com qualquer usuário;
+      testada num Home Assistant real (pytest-homeassistant-custom-component), também no CI
+- [ ] Vídeo ao vivo da câmera no alerta — vem com a etapa de câmeras (hoje: imagem a cada 2 s)
 
 ## Etapa 8 — Quiosque e segurança
 - [ ] PIN, modo bloqueado, Lock Task Mode, suporte a Device Owner

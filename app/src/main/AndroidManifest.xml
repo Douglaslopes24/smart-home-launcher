@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- As permissões estão em core/data/src/main/AndroidManifest.xml, junto do código que as usa
-         (o Android junta tudo no manifesto final do app). -->
+    <!-- As permissões de rede, Wi-Fi, Bluetooth e brilho estão em core/data/src/main/AndroidManifest.xml,
+         junto do código que as usa (o Android junta tudo no manifesto final do app). -->
+
+    <!-- Alertas com a central fora da tela: notificações (o usuário permite no Android 13+),
+         notificação em tela cheia para alertas críticos (o Android 14+ pede permissão ao usuário)
+         e o serviço opcional que mantém a conexão com o Home Assistant. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Visibilidade dos apps abríveis (Android 11+), necessária a qualquer launcher. -->
     <queries>
@@ -23,6 +31,21 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.SmartHome">
+
+        <!-- Mantém a conexão com o Home Assistant para alertas em tempo real com outro app na
+             frente. Nenhum tipo padrão de serviço cobre "conexão para receber alertas da casa". -->
+        <service
+            android:name=".alerts.AlertConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Conexão WebSocket com o Home Assistant da casa para receber alertas em tempo real" />
+        </service>
+
+        <receiver
+            android:name=".alerts.AlertActionReceiver"
+            android:exported="false" />
 
         <!-- Só para o app de câmera gravar a foto do papel de parede (arquivo temporário). -->
         <provider

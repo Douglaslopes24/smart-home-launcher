@@ -19,6 +19,16 @@ class MainActivity : ComponentActivity() {
         setContent { LauncherRoot(container, homePressed) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as LauncherApplication).container.visible.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        (application as LauncherApplication).container.visible.value = false
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {

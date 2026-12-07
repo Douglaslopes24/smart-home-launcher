@@ -11,3 +11,4 @@ captures/
 *.jks
 __pycache__/
 .kotlin/
+.pytest_cache/

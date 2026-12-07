@@ -1,0 +1,88 @@
+send_alert:
+  fields:
+    title:
+      example: Porta aberta
+      selector:
+        text:
+    message:
+      example: A porta da frente está aberta há 5 minutos
+      selector:
+        text:
+          multiline: true
+    priority:
+      default: normal
+      selector:
+        select:
+          options: [low, normal, high, critical]
+          translation_key: priority
+    icon:
+      example: mdi:door-open
+      selector:
+        icon:
+    image:
+      example: /local/alertas/porta.jpg
+      selector:
+        text:
+    camera:
+      selector:
+        entity:
+          domain: camera
+    sound:
+      selector:
+        select:
+          options: [default, alarm, none]
+          translation_key: sound
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+    style:
+      selector:
+        select:
+          options: [banner, card, fullscreen]
+          translation_key: style
+    animation:
+      selector:
+        select:
+          options: [slide, fade, scale, pulse]
+          translation_key: animation
+    color:
+      example: "#FF5500"
+      selector:
+        text:
+    actions:
+      example: '[{"title": "Trancar", "service": "lock.lock", "data": {"entity_id": "lock.porta"}}]'
+      selector:
+        object:
+    open:
+      example: camera.entrada
+      selector:
+        text:
+    tag:
+      example: porta_frente
+      selector:
+        text:
+    targets:
+      example: Painel da Sala
+      selector:
+        text:
+          multiple: true
+    id:
+      selector:
+        text:
+
+clear_alert:
+  fields:
+    tag:
+      example: porta_frente
+      selector:
+        text:
+    id:
+      selector:
+        text:
+    targets:
+      selector:
+        text:
+          multiple: true

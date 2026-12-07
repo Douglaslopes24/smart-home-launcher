@@ -29,6 +29,9 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Papel de parede:** foto da galeria ou da câmera, ou um dos fundos do app; enquadramento,
   desfoque, brilho, contraste e escurecimento; troca automática por horário. Os cartões ganham
   vidro fosco de verdade sobre o fundo.
+- **Alertas do Home Assistant** na tela: faixa, cartão ou tela cheia, com imagem, câmera, som,
+  prioridade e botões que acionam a casa; notificações e conexão em segundo plano opcionais;
+  histórico. Integração própria para o Home Assistant via HACS.
 - **Painel rápido** (deslize para baixo): conexão com o Home Assistant e "Tentar agora", brilho,
   internet, Wi-Fi, Bluetooth, modo noturno, economia de energia, tela sempre ligada, tema e dados
   do aparelho.
@@ -50,6 +53,35 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 
 O token precisa ser de um usuário administrador para listar áreas e dispositivos; sem isso a
 conexão funciona, mas as entidades aparecem sem área.
+
+## Alertas do Home Assistant
+
+**Com a integração (recomendado, funciona com qualquer usuário):** no HACS, adicione este
+repositório como *repositório personalizado* do tipo **Integração**, instale **Smart Home
+Launcher**, reinicie o Home Assistant e adicione a integração em **Configurações → Dispositivos e
+serviços**. Nas automações, use a ação `smart_home_launcher.send_alert`:
+
+```yaml
+action: smart_home_launcher.send_alert
+data:
+  title: Porta aberta
+  message: A porta da frente está aberta há 5 minutos
+  priority: high            # low, normal, high, critical
+  camera: camera.entrada    # imagem da câmera no alerta
+  actions:
+    - title: Trancar
+      service: lock.lock
+      data:
+        entity_id: lock.porta_frente
+```
+
+**Sem a integração:** dispare o evento `smart_home_launcher_alert` com os mesmos campos em
+`event_data` — nesse caso, o token configurado na central precisa ser de um administrador.
+
+Para apagar um alerta, use `smart_home_launcher.clear_alert` (ou `clear: true`) com a mesma
+`tag`. Com `targets`, só as centrais com esses nomes mostram o alerta (o nome fica em
+**Configurações → Alertas**, onde também estão aparência, histórico, alerta de teste e a opção de
+manter a conexão com o app fechado).
 
 ## Editar a tela
 
@@ -124,5 +156,7 @@ core/designsystem/    tema, vidro, componentes
 core/data/            persistência, rede, apps instalados, segredos
 feature/launcher/     tela inicial, widgets, gaveta
 feature/settings/     central de configurações
+custom_components/    integração para o Home Assistant (HACS)
+integration_tests/    testes da integração (pytest; num Home Assistant real se disponível)
 docs/                 arquitetura e roteiro
 ```

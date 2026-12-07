@@ -13,6 +13,7 @@ data class AppSettings(
     val editor: EditorPrefs = EditorPrefs(),
     val display: DisplaySettings = DisplaySettings(),
     val sideHandle: SideHandleSettings = SideHandleSettings(),
+    val alerts: AlertSettings = AlertSettings(),
 )
 
 /** Preferências do editor da tela inicial. */
