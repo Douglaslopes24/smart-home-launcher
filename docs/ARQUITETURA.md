@@ -236,6 +236,21 @@ Regras de dependência:
   conforme a escolha) e a tela inicial permanente; refixa ao voltar à tela. Sem Device Owner,
   o Android pede confirmação: pedimos uma vez por bloqueio, sem insistir se a pessoa recusar.
 
+### Brilho inteligente (etapa 9)
+
+- **Regras puras** (`core:model/Brightness.kt`): condições (horário, entidade, valor de sensor,
+  luz ambiente, bateria, economia de energia) e ações (brilho, seguir luz ambiente, modo
+  noturno, tela escura). `BrightnessRules.evaluate` escolhe a primeira regra ligada cujas
+  condições valem; sem dado (HA desconectado, aparelho sem sensor), a condição não vale.
+  `effective` junta modo noturno manual > regra (com ajuste manual e tela escura acordada) >
+  brilho manual. Testado na JVM, inclusive os exemplos da especificação.
+- **Motor** (`BrightnessEngine`): combina minuto do dia, estados só das entidades usadas, sensor
+  de luz (média móvel, avisa só mudanças de ~10%), bateria e economia de energia. Tudo
+  `WhileSubscribed`: fora da tela, o sensor é desligado e nada é calculado.
+- **Aplicação**: as regras agem no brilho da janela da central (funciona sem permissão); o modo
+  noturno da regra troca o tema por preto absoluto. A tela escura cobre a tela inicial com preto
+  (alertas por cima), e um toque ou um alerta acende por um tempo configurável.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |

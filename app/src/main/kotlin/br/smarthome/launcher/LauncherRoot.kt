@@ -36,6 +36,7 @@ import br.smarthome.launcher.feature.settings.SettingsRoute
 import br.smarthome.launcher.feature.settings.SettingsSection
 import br.smarthome.launcher.feature.settings.SettingsViewModel
 import br.smarthome.launcher.feature.settings.alerts.AlertsViewModel
+import br.smarthome.launcher.feature.settings.brightness.SmartBrightnessViewModel
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
 import br.smarthome.launcher.feature.settings.security.SecurityViewModel
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperViewModel
@@ -54,7 +55,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
             HomeViewModel(
                 container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps,
                 container.homeAssistant, container.deviceStatus, container.systemBrightness, container.wallpapers,
-                container.alertCenter, container.security,
+                container.alertCenter, container.security, container.brightness,
             )
         }
     })
@@ -70,6 +71,9 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     val alertsViewModel: AlertsViewModel = viewModel(factory = viewModelFactory {
         initializer { AlertsViewModel(container.settingsRepository, container.alertCenter, container.deviceStatus.info.model) }
     })
+    val brightnessViewModel: SmartBrightnessViewModel = viewModel(factory = viewModelFactory {
+        initializer { SmartBrightnessViewModel(container.settingsRepository, container.brightness, container.homeAssistant) }
+    })
     val securityViewModel: SecurityViewModel = viewModel(factory = viewModelFactory {
         initializer { SecurityViewModel(container.security, container.kiosk) }
     })
@@ -80,8 +84,10 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     val document by container.layoutRepository.document.collectAsStateWithLifecycle()
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
     val profileTheme = document?.activeProfile?.theme ?: ThemeSettings()
+    // Brilho e modo noturno: manual + regras do brilho inteligente.
+    val display by container.brightness.effective.collectAsStateWithLifecycle()
     // Modo noturno: preto absoluto, sem mexer no tema escolhido (volta igual ao desligar).
-    val theme = if (settings?.display?.nightMode == true) profileTheme.copy(mode = ThemeMode.AMOLED) else profileTheme
+    val theme = if (display.nightMode) profileTheme.copy(mode = ThemeMode.AMOLED) else profileTheme
     val brightnessPreview by homeViewModel.brightnessPreview.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -90,7 +96,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     // Na tela inicial, "voltar" não tem para onde ir: um launcher nunca se fecha.
     BackHandler(enabled = screen == Screen.HOME) { }
 
-    settings?.let { ApplyWindowBehavior(it.launcher, theme, brightnessPreview ?: it.display.windowBrightness) }
+    settings?.let { ApplyWindowBehavior(it.launcher, theme, brightnessPreview ?: display.windowBrightness) }
 
     LauncherTheme(theme) {
         Box(Modifier.fillMaxSize()) {
@@ -106,7 +112,7 @@ onOpenSecuritySettings = { settingsSection = SettingsSection.SECURITY; screen = 
                 enter = slideInVertically { it / 8 } + fadeIn(),
                 exit = slideOutVertically { it / 8 } + fadeOut(),
             ) {
-                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, securityViewModel, settingsSection, onExit = { screen = Screen.HOME })
+                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, securityViewModel, brightnessViewModel, settingsSection, onExit = { screen = Screen.HOME })
             }
         }
     }

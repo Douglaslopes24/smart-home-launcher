@@ -29,6 +29,8 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Papel de parede:** foto da galeria ou da câmera, ou um dos fundos do app; enquadramento,
   desfoque, brilho, contraste e escurecimento; troca automática por horário. Os cartões ganham
   vidro fosco de verdade sobre o fundo.
+- **Brilho inteligente:** regras por horário, luz ambiente, lâmpadas e sensores do Home
+  Assistant, bateria e economia de energia; modo noturno e tela escura programados.
 - **Modo bloqueado com PIN** para painéis de parede: protege configurações, edição e apps;
   fixação da central na tela; quiosque integral com Device Owner.
 - **Alertas do Home Assistant** na tela: faixa, cartão ou tela cheia, com imagem, câmera, som,

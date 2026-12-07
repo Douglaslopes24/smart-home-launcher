@@ -118,8 +118,17 @@ na interface — nada de botões sem ação).
       sem Device Owner, a fixação do Android (pede confirmação, pode ser desfeita) — dito na tela
 - [x] Device Owner: passo a passo e comando prontos na seção Segurança; desfazer pelo app
 
-## Etapa 9 — Brilho inteligente
-- [ ] Regras por horário, luz ambiente, entidades do HA; modo noturno; tela escura programada
+## Etapa 9 — Brilho inteligente ✅
+- [x] Regras do usuário, em ordem (a primeira que vale decide): condições de horário, entidade
+      do HA ligada/desligada, valor de sensor do HA, luz ambiente (sensor do aparelho), bateria
+      fraca e economia de energia; ações de brilho fixo, seguir a luz ambiente (curva
+      logarítmica), modo noturno e tela escura
+- [x] Os exemplos da especificação: luz do quarto acesa → 70%; apagada depois das 22h → 10%;
+      luz ambiente ajustando o brilho
+- [x] Ajuste manual durante uma regra vale até a próxima regra; tela escura acende com um
+      toque (tempo configurável) e com alertas
+- [x] Modelos prontos (noite, luz ambiente, madrugada escura, bateria fraca) e editor de regras
+- [x] Roda só com a central na tela (sensor de luz desligado fora dela)
 
 ## Etapa 10 — Câmeras
 - [ ] MJPEG e HLS via Home Assistant, tela cheia, mosaico, abertura por alerta

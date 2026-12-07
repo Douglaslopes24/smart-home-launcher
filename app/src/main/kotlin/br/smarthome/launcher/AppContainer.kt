@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import br.smarthome.launcher.data.AlertCenter
 import br.smarthome.launcher.data.AlertSounds
+import br.smarthome.launcher.data.BrightnessEngine
 import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
@@ -45,6 +46,7 @@ class AppContainer(context: Context) {
     val alertSounds = AlertSounds(appContext)
 
     val security = SecurityRepository(secretStore, settingsRepository, appScope)
+    val brightness = BrightnessEngine(appContext, appScope, settingsRepository, homeAssistant, deviceStatus)
     val kiosk = KioskManager(
         appContext,
         admin = ComponentName(appContext, KioskAdminReceiver::class.java),

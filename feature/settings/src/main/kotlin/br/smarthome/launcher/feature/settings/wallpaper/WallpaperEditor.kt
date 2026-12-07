@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +56,7 @@ import br.smarthome.launcher.designsystem.PillStyle
 import br.smarthome.launcher.designsystem.RowDivider
 import br.smarthome.launcher.designsystem.SettingsGroup
 import br.smarthome.launcher.designsystem.SliderRow
+import br.smarthome.launcher.designsystem.TimeStepper
 import br.smarthome.launcher.designsystem.WallpaperBackground
 import br.smarthome.launcher.designsystem.launcherBackground
 import br.smarthome.launcher.model.DefaultLayouts
@@ -299,22 +299,5 @@ private fun SlotRow(slot: TimedWallpaper, editing: Boolean, onEdit: () -> Unit, 
             TimeStepper("Termina", slot.endMinute) { onChangeTimes(slot.startMinute, it) }
             Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-private const val STEP_MINUTES = 30
-
-@Composable
-private fun TimeStepper(title: String, minute: Int, onChange: (Int) -> Unit) {
-    val c = LauncherTheme.colors
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text, modifier = Modifier.weight(1f))
-        IconCircleButton(Icons.Filled.Remove, "$title 30 minutos antes", { onChange(Math.floorMod(minute - STEP_MINUTES, 24 * 60)) }, size = 36.dp)
-        Text(
-            TimedWallpaper.hhmm(minute), style = MaterialTheme.typography.titleMedium, color = c.text,
-            modifier = Modifier.width(72.dp).padding(horizontal = 8.dp), maxLines = 1,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        IconCircleButton(Icons.Filled.Add, "$title 30 minutos depois", { onChange(Math.floorMod(minute + STEP_MINUTES, 24 * 60)) }, size = 36.dp)
     }
 }

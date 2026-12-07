@@ -118,6 +118,8 @@ data class QuickPanelState(
     val addresses: List<String>,
     val storage: StorageStatus?,
     val lock: LockState = LockState.NO_PIN,
+    /** Regra de brilho inteligente valendo agora (null = brilho manual). */
+    val brightnessRule: String? = null,
 )
 
 enum class LockState { NO_PIN, UNLOCKED, LOCKED }
@@ -327,6 +329,12 @@ private fun BrightnessSection(state: QuickPanelState, actions: QuickPanelActions
             contentDescription = "Brilho",
             modifier = Modifier.padding(top = 6.dp),
         )
+        state.brightnessRule?.takeIf { !d.nightMode }?.let { rule ->
+            Text(
+                "Regra \"$rule\" valendo — um ajuste aqui vale até a próxima regra.",
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
     if (!d.nightMode) {
         SwitchRow(

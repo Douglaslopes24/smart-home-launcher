@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
@@ -26,6 +27,8 @@ import br.smarthome.launcher.designsystem.SettingsGroup
 import br.smarthome.launcher.designsystem.SettingsRow
 import br.smarthome.launcher.feature.settings.alerts.AlertsScreen
 import br.smarthome.launcher.feature.settings.alerts.AlertsViewModel
+import br.smarthome.launcher.feature.settings.brightness.SmartBrightnessScreen
+import br.smarthome.launcher.feature.settings.brightness.SmartBrightnessViewModel
 import br.smarthome.launcher.feature.settings.ha.EntitiesScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
@@ -40,6 +43,7 @@ enum class SettingsSection(val title: String, val subtitle: String, val icon: Im
     WALLPAPER("Papel de parede", "Fotos, fundos do app, desfoque, brilho e troca por horário", Icons.Filled.Wallpaper),
     HOME_ASSISTANT("Home Assistant", "Servidor, token, estado da conexão e entidades", Icons.Filled.Hub),
     ALERTS("Alertas", "Aparência, entrega com o app fechado, histórico e teste", Icons.Filled.NotificationsActive),
+    BRIGHTNESS("Brilho inteligente", "Regras por horário, luz ambiente, entidades do HA e bateria", Icons.Filled.BrightnessAuto),
     LAUNCHER("Launcher", "Launcher padrão, tela cheia, orientação", Icons.Filled.Home),
     SECURITY("Segurança", "PIN, modo bloqueado e quiosque", Icons.Filled.Security),
     ABOUT("Informações do app", "Versão, aparelho e licença", Icons.Filled.Info),
@@ -56,6 +60,7 @@ fun SettingsRoute(
     wallpaperViewModel: WallpaperViewModel,
     alertsViewModel: AlertsViewModel,
     securityViewModel: SecurityViewModel,
+    brightnessViewModel: SmartBrightnessViewModel,
     initialSection: SettingsSection?,
     onExit: () -> Unit,
 ) {
@@ -86,6 +91,7 @@ fun SettingsRoute(
                 HomeAssistantScreen(haViewModel, back, onOpenEntities = { showEntities = true })
             }
             SettingsSection.ALERTS -> AlertsScreen(alertsViewModel, back, onShowTest = { alertsViewModel.showTest(); onExit() })
+            SettingsSection.BRIGHTNESS -> SmartBrightnessScreen(brightnessViewModel, back)
             SettingsSection.LAUNCHER -> LauncherSettingsScreen(viewModel, back)
             SettingsSection.SECURITY -> SecurityScreen(securityViewModel, back)
             SettingsSection.ABOUT -> AboutScreen(back)

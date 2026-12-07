@@ -15,6 +15,7 @@ data class AppSettings(
     val sideHandle: SideHandleSettings = SideHandleSettings(),
     val alerts: AlertSettings = AlertSettings(),
     val security: SecuritySettings = SecuritySettings(),
+    val brightness: SmartBrightnessSettings = SmartBrightnessSettings(),
 )
 
 /** Preferências do editor da tela inicial. */

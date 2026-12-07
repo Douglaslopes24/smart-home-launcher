@@ -65,11 +65,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -170,6 +173,7 @@ fun HomeScreen(
     var pinRequest by remember { mutableStateOf<PinRequest?>(null) }
     val security by viewModel.securitySettings.collectAsStateWithLifecycle()
     val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
+    val effectiveDisplay by viewModel.effectiveDisplay.collectAsStateWithLifecycle()
 
     /** Executa [block] direto ou depois do PIN, conforme o modo bloqueado. */
     fun guarded(action: ProtectedAction, block: () -> Unit) {
@@ -220,6 +224,10 @@ fun HomeScreen(
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     BackHandler(enabled = alerts.isNotEmpty()) { alerts.firstOrNull()?.let { viewModel.dismissAlert(it.alert.id) } }
     BackHandler(enabled = pinRequest != null) { pinRequest = null }
+    // Tela escura (brilho inteligente): um alerta acende a tela para ser visto.
+    LaunchedEffect(alerts.isNotEmpty(), effectiveDisplay.dark) {
+        if (alerts.isNotEmpty() && effectiveDisplay.dark) viewModel.wakeScreen()
+    }
 
     fun toggleLock() {
         when {
@@ -512,6 +520,7 @@ fun HomeScreen(
                         display = appSettings?.display ?: DisplaySettings(), systemBrightness = systemBrightness,
                         canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
                         themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
+                        brightnessRule = effectiveDisplay.ruleName,
                         lock = when {
                             !hasPin -> LockState.NO_PIN
                             security.locked -> LockState.LOCKED
@@ -619,6 +628,17 @@ fun HomeScreen(
                         override suspend fun loadImage(pathOrUrl: String) = viewModel.loadHaImage(pathOrUrl)
                     }
                 }
+                // Tela escura: preta por cima de tudo, menos dos alertas; um toque acende.
+                if (effectiveDisplay.dark && !editing && pinRequest == null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                            .pointerInput(Unit) { detectTapGestures { viewModel.wakeScreen() } }
+                            .semantics { contentDescription = "Tela escura. Toque para acender" },
+                    )
+                }
+
                 AlertOverlay(alerts, appSettings?.alerts ?: AlertSettings(), alertActions)
 
                 pinRequest?.let { request ->

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import br.smarthome.launcher.data.AlertCenter
 import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.BatteryStatus
+import br.smarthome.launcher.data.BrightnessEngine
 import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
@@ -33,6 +34,7 @@ import br.smarthome.launcher.model.Alert
 import br.smarthome.launcher.model.AlertAction
 import br.smarthome.launcher.model.AppSettings
 import br.smarthome.launcher.model.DisplaySettings
+import br.smarthome.launcher.model.EffectiveDisplay
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.Profile
 import br.smarthome.launcher.model.ProtectedAction
@@ -73,6 +75,7 @@ class HomeViewModel(
     private val wallpapers: WallpaperRepository,
     private val alertCenter: AlertCenter,
     private val security: SecurityRepository,
+    private val brightness: BrightnessEngine,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -207,10 +210,21 @@ class HomeViewModel(
         _brightnessPreview.value = level.coerceIn(DisplaySettings.MIN_BRIGHTNESS, 1f)
     }
 
+    /** Brilho que a tela usa agora (manual, modo noturno e regras). */
+    val effectiveDisplay: StateFlow<EffectiveDisplay> = brightness.effective
+
+    /** Acende a tela escura por alguns segundos. */
+    fun wakeScreen() = brightness.wake(settingsRepository.settings.value?.brightness?.darkWakeSeconds ?: 30)
+
     fun commitBrightness(level: Float) {
         val value = level.coerceIn(DisplaySettings.MIN_BRIGHTNESS, 1f)
         viewModelScope.launch {
             val display = settingsRepository.settings.value?.display ?: DisplaySettings()
+            // Com uma regra valendo (e sem modo noturno manual), o ajuste vale até a próxima regra.
+            if (!display.nightMode && brightness.overrideCurrentRule(value)) {
+                _brightnessPreview.value = null
+                return@launch
+            }
             when {
                 display.nightMode -> settingsRepository.update { it.copy(display = it.display.copy(nightBrightness = value)) }
                 display.systemWide && systemBrightness.canWrite() -> {
