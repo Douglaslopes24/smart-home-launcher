@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,8 @@ import br.smarthome.launcher.feature.settings.alerts.AlertsViewModel
 import br.smarthome.launcher.feature.settings.ha.EntitiesScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantScreen
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
+import br.smarthome.launcher.feature.settings.security.SecurityScreen
+import br.smarthome.launcher.feature.settings.security.SecurityViewModel
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperScreen
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperViewModel
 
@@ -38,6 +41,7 @@ enum class SettingsSection(val title: String, val subtitle: String, val icon: Im
     HOME_ASSISTANT("Home Assistant", "Servidor, token, estado da conexão e entidades", Icons.Filled.Hub),
     ALERTS("Alertas", "Aparência, entrega com o app fechado, histórico e teste", Icons.Filled.NotificationsActive),
     LAUNCHER("Launcher", "Launcher padrão, tela cheia, orientação", Icons.Filled.Home),
+    SECURITY("Segurança", "PIN, modo bloqueado e quiosque", Icons.Filled.Security),
     ABOUT("Informações do app", "Versão, aparelho e licença", Icons.Filled.Info),
 }
 
@@ -51,6 +55,7 @@ fun SettingsRoute(
     haViewModel: HomeAssistantSettingsViewModel,
     wallpaperViewModel: WallpaperViewModel,
     alertsViewModel: AlertsViewModel,
+    securityViewModel: SecurityViewModel,
     initialSection: SettingsSection?,
     onExit: () -> Unit,
 ) {
@@ -82,6 +87,7 @@ fun SettingsRoute(
             }
             SettingsSection.ALERTS -> AlertsScreen(alertsViewModel, back, onShowTest = { alertsViewModel.showTest(); onExit() })
             SettingsSection.LAUNCHER -> LauncherSettingsScreen(viewModel, back)
+            SettingsSection.SECURITY -> SecurityScreen(securityViewModel, back)
             SettingsSection.ABOUT -> AboutScreen(back)
         }
     }

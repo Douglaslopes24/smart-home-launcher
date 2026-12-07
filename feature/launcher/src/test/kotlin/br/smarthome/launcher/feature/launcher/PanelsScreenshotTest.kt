@@ -74,6 +74,7 @@ class PanelsScreenshotTest {
         override fun editHome() {}
         override fun openSettings() {}
         override fun openWallpaper() {}
+        override fun toggleLock() {}
     }
 
     private fun state(

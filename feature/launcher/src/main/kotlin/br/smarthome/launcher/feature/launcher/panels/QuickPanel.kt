@@ -40,6 +40,8 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsEthernet
@@ -115,7 +117,10 @@ data class QuickPanelState(
     val device: DeviceInfo,
     val addresses: List<String>,
     val storage: StorageStatus?,
+    val lock: LockState = LockState.NO_PIN,
 )
+
+enum class LockState { NO_PIN, UNLOCKED, LOCKED }
 
 interface QuickPanelActions {
     fun close()
@@ -138,6 +143,9 @@ interface QuickPanelActions {
     fun editHome()
     fun openSettings()
     fun openWallpaper()
+
+    /** Bloqueia, libera (com PIN) ou leva à configuração do PIN. */
+    fun toggleLock()
 }
 
 /**
@@ -401,6 +409,17 @@ private fun Tiles(state: QuickPanelState, actions: QuickPanelActions, columns: I
             TileSpec(
                 Icons.Filled.BatterySaver, "Economia de energia", if (state.powerSave) "Ligada" else "Desligada",
                 state.powerSave, { actions.openSystem(SystemScreen.BATTERY_SAVER) },
+            ),
+        )
+        add(
+            TileSpec(
+                if (state.lock == LockState.LOCKED) Icons.Filled.Lock else Icons.Filled.LockOpen, "Bloqueio",
+                when (state.lock) {
+                    LockState.LOCKED -> "Ativo · toque para liberar"
+                    LockState.UNLOCKED -> "Desligado · toque para bloquear"
+                    LockState.NO_PIN -> "Defina um PIN"
+                },
+                state.lock == LockState.LOCKED, actions::toggleLock,
             ),
         )
         add(

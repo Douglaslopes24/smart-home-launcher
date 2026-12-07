@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nenhuma política de administrador comum: o quiosque usa as permissões de Device Owner. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

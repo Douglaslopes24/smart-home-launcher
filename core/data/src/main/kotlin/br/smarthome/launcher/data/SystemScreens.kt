@@ -17,6 +17,8 @@ enum class SystemScreen {
     DEVICE_INFO,
     /** Permissão "Modificar configurações do sistema" (brilho do aparelho todo). */
     WRITE_SETTINGS,
+    /** Escolha do app de tela inicial (para voltar ao launcher do Android). */
+    HOME_APP,
     SETTINGS,
 }
 
@@ -39,6 +41,7 @@ object SystemScreens {
             SystemScreen.WRITE_SETTINGS -> listOf(
                 Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", context.packageName, null)),
             )
+            SystemScreen.HOME_APP -> listOf(Intent(Settings.ACTION_HOME_SETTINGS))
             SystemScreen.SETTINGS -> emptyList()
         } + Intent(Settings.ACTION_SETTINGS)
         for (intent in candidates) {

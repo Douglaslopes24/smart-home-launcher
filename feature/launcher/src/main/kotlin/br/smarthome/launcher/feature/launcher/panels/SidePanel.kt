@@ -135,6 +135,8 @@ fun SidePanel(
     onClose: () -> Unit,
     sheetModifier: Modifier = Modifier,
     startEditing: Boolean = false,
+    /** Chamado antes de entrar em "Personalizar" (pode pedir o PIN); executa o bloco se liberado. */
+    onCustomize: (proceed: () -> Unit) -> Unit = { it() },
 ) {
     val c = LauncherTheme.colors
     var mode by rememberSaveable { mutableStateOf(if (startEditing) SideMode.EDIT else SideMode.VIEW) }
@@ -163,7 +165,7 @@ fun SidePanel(
                         style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.weight(1f),
                     )
                     when (mode) {
-                        SideMode.VIEW -> PillButton("Personalizar", onClick = { mode = SideMode.EDIT }, icon = Icons.Filled.Tune, style = PillStyle.TONAL)
+                        SideMode.VIEW -> PillButton("Personalizar", onClick = { onCustomize { mode = SideMode.EDIT } }, icon = Icons.Filled.Tune, style = PillStyle.TONAL)
                         SideMode.EDIT -> PillButton("Concluir", onClick = { mode = SideMode.VIEW }, style = PillStyle.TONAL)
                         else -> Unit
                     }
@@ -173,7 +175,7 @@ fun SidePanel(
                 HorizontalDivider(thickness = 0.5.dp, color = c.cardBorder)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
                     when (mode) {
-                        SideMode.VIEW -> ShortcutGrid(settings.shortcuts, apps, loadIcon, onLaunchApp, onAdd = { mode = SideMode.EDIT })
+                        SideMode.VIEW -> ShortcutGrid(settings.shortcuts, apps, loadIcon, onLaunchApp, onAdd = { onCustomize { mode = SideMode.EDIT } })
                         SideMode.EDIT -> EditContent(settings, apps, loadIcon, onUpdate, onPick = { mode = it })
                         SideMode.PICK_ENTITY -> EntityPicker(
                             "Atalho: escolha a entidade", SHORTCUT_DOMAINS, current = null,

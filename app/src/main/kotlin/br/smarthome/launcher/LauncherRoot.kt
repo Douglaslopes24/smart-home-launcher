@@ -37,6 +37,7 @@ import br.smarthome.launcher.feature.settings.SettingsSection
 import br.smarthome.launcher.feature.settings.SettingsViewModel
 import br.smarthome.launcher.feature.settings.alerts.AlertsViewModel
 import br.smarthome.launcher.feature.settings.ha.HomeAssistantSettingsViewModel
+import br.smarthome.launcher.feature.settings.security.SecurityViewModel
 import br.smarthome.launcher.feature.settings.wallpaper.WallpaperViewModel
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.OrientationLock
@@ -53,7 +54,7 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
             HomeViewModel(
                 container.layoutRepository, container.settingsRepository, container.networkMonitor, container.installedApps,
                 container.homeAssistant, container.deviceStatus, container.systemBrightness, container.wallpapers,
-                container.alertCenter,
+                container.alertCenter, container.security,
             )
         }
     })
@@ -68,6 +69,9 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
     })
     val alertsViewModel: AlertsViewModel = viewModel(factory = viewModelFactory {
         initializer { AlertsViewModel(container.settingsRepository, container.alertCenter, container.deviceStatus.info.model) }
+    })
+    val securityViewModel: SecurityViewModel = viewModel(factory = viewModelFactory {
+        initializer { SecurityViewModel(container.security, container.kiosk) }
     })
     val wallpaperViewModel: WallpaperViewModel = viewModel(factory = viewModelFactory {
         initializer { WallpaperViewModel(container.layoutRepository, container.wallpapers) }
@@ -95,13 +99,14 @@ fun LauncherRoot(container: AppContainer, homePressed: Flow<Unit>) {
                 onOpenSettings = { settingsSection = null; screen = Screen.SETTINGS },
                 onOpenHomeAssistantSettings = { settingsSection = SettingsSection.HOME_ASSISTANT; screen = Screen.SETTINGS },
                 onOpenWallpaperSettings = { settingsSection = SettingsSection.WALLPAPER; screen = Screen.SETTINGS },
+onOpenSecuritySettings = { settingsSection = SettingsSection.SECURITY; screen = Screen.SETTINGS },
             )
             AnimatedVisibility(
                 visible = screen == Screen.SETTINGS,
                 enter = slideInVertically { it / 8 } + fadeIn(),
                 exit = slideOutVertically { it / 8 } + fadeOut(),
             ) {
-                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, settingsSection, onExit = { screen = Screen.HOME })
+                SettingsRoute(settingsViewModel, haSettingsViewModel, wallpaperViewModel, alertsViewModel, securityViewModel, settingsSection, onExit = { screen = Screen.HOME })
             }
         }
     }

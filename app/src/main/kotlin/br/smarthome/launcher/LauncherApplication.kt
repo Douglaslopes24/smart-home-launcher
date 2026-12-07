@@ -21,6 +21,10 @@ class LauncherApplication : Application() {
             container.homeAssistant, container.settingsRepository, container.visible,
         ).start()
         keepConnectionService()
+        // Device Owner: mantém as políticas de quiosque iguais às configurações.
+        container.appScope.launch {
+            container.security.settings.collect { container.kiosk.applyOwnerPolicies(it) }
+        }
     }
 
     /**

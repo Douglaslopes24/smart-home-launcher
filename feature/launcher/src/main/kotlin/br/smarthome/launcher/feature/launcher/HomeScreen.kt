@@ -38,9 +38,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
@@ -72,12 +75,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.smarthome.launcher.data.PinCheck
 import br.smarthome.launcher.data.SystemScreen
 import br.smarthome.launcher.data.SystemScreens
 import br.smarthome.launcher.designsystem.GlassSurface
 import br.smarthome.launcher.designsystem.LauncherTheme
+import br.smarthome.launcher.designsystem.PinDialog
 import br.smarthome.launcher.designsystem.WallpaperBackground
 import br.smarthome.launcher.designsystem.launcherBackground
+import br.smarthome.launcher.designsystem.rememberSecondsLeft
 import br.smarthome.launcher.feature.launcher.alerts.AlertOverlay
 import br.smarthome.launcher.feature.launcher.alerts.AlertOverlayActions
 import br.smarthome.launcher.feature.launcher.controls.EntityControlsSheet
@@ -89,6 +95,7 @@ import br.smarthome.launcher.feature.launcher.editor.EditorChromeState
 import br.smarthome.launcher.feature.launcher.editor.EditorMessage
 import br.smarthome.launcher.feature.launcher.editor.EditorPanel
 import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
+import br.smarthome.launcher.feature.launcher.panels.LockState
 import br.smarthome.launcher.feature.launcher.panels.QuickPanel
 import br.smarthome.launcher.feature.launcher.panels.QuickPanelActions
 import br.smarthome.launcher.feature.launcher.panels.QuickPanelState
@@ -106,6 +113,7 @@ import br.smarthome.launcher.model.AlertSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
+import br.smarthome.launcher.model.ProtectedAction
 import br.smarthome.launcher.model.ScreenOrientation
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeMode
@@ -134,6 +142,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenHomeAssistantSettings: () -> Unit,
     onOpenWallpaperSettings: () -> Unit,
+    onOpenSecuritySettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft by editor.draft.collectAsStateWithLifecycle()
@@ -158,6 +167,14 @@ fun HomeScreen(
     var pendingPage by remember { mutableStateOf<Int?>(null) }
     var controlsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
+    var pinRequest by remember { mutableStateOf<PinRequest?>(null) }
+    val security by viewModel.securitySettings.collectAsStateWithLifecycle()
+    val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
+
+    /** Executa [block] direto ou depois do PIN, conforme o modo bloqueado. */
+    fun guarded(action: ProtectedAction, block: () -> Unit) {
+        if (viewModel.needsPin(action)) pinRequest = PinRequest(action, block) else block()
+    }
     var sideOpen by rememberSaveable { mutableStateOf(false) }
     val appSettings by viewModel.settings.collectAsStateWithLifecycle()
     val sideHandle = appSettings?.sideHandle ?: SideHandleSettings()
@@ -202,12 +219,30 @@ fun HomeScreen(
     // Alertas: "voltar" fecha o da vez (declarado depois dos outros, tem precedência).
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     BackHandler(enabled = alerts.isNotEmpty()) { alerts.firstOrNull()?.let { viewModel.dismissAlert(it.alert.id) } }
+    BackHandler(enabled = pinRequest != null) { pinRequest = null }
+
+    fun toggleLock() {
+        when {
+            !hasPin -> guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenSecuritySettings() }
+            security.locked -> guarded(ProtectedAction.UNLOCK) { scope.launch { viewModel.unlock() } }
+            else -> viewModel.lockNow()
+        }
+    }
+
+    /** "Retornar ao launcher do Android": libera, solta a fixação e abre a escolha de tela inicial. */
+    fun exitToSystemLauncher() = guarded(ProtectedAction.EXIT) {
+        scope.launch {
+            viewModel.unlock()
+            delay(400) // a atividade solta a fixação de tela ao ver o desbloqueio
+            SystemScreens.open(context, SystemScreen.HOME_APP)
+        }
+    }
 
     fun runHandleAction(action: HandleAction) {
         when (action) {
             HandleAction.SHORTCUTS -> sideOpen = true
             HandleAction.QUICK_PANEL -> quickOpen = true
-            HandleAction.APPS -> drawerOpen = true
+            HandleAction.APPS -> guarded(ProtectedAction.APPS) { drawerOpen = true }
             HandleAction.NONE -> Unit
         }
     }
@@ -279,7 +314,11 @@ fun HomeScreen(
     }
 
     val environment = remember(viewModel) {
-        HomeWidgetEnvironment(viewModel, openHaSettings = { onOpenHomeAssistantSettings() }, showControls = { controlsFor = it })
+        HomeWidgetEnvironment(
+            viewModel,
+            openHaSettings = { guarded(ProtectedAction.SETTINGS) { onOpenHomeAssistantSettings() } },
+            showControls = { controlsFor = it },
+        )
     }
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
         val c = LauncherTheme.colors
@@ -298,7 +337,7 @@ fun HomeScreen(
                                     onDragStart = { total = 0f },
                                     onDragEnd = {
                                         when {
-                                            total < -swipeThreshold -> drawerOpen = true
+                                            total < -swipeThreshold -> guarded(ProtectedAction.APPS) { drawerOpen = true }
                                             total > swipeThreshold && swipeDownOpensPanel -> quickOpen = true
                                         }
                                     },
@@ -340,6 +379,10 @@ fun HomeScreen(
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        if (security.locked) {
+                            Icon(Icons.Filled.Lock, "Modo bloqueado", tint = c.textMuted.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.height(8.dp))
+                        }
                         if (ui.behavior.showPageIndicator && pages.size > 1) {
                             PageDots(pages.size, pagerState.currentPage)
                             Spacer(Modifier.height(10.dp))
@@ -348,7 +391,7 @@ fun HomeScreen(
                             Box(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .clickable(onClickLabel = "Abrir apps") { drawerOpen = true }
+                                    .clickable(onClickLabel = "Abrir apps") { guarded(ProtectedAction.APPS) { drawerOpen = true } }
                                     .padding(horizontal = 22.dp, vertical = 6.dp),
                             ) {
                                 Icon(Icons.Filled.KeyboardArrowUp, "Abrir apps", tint = c.textMuted.copy(alpha = 0.8f))
@@ -469,13 +512,18 @@ fun HomeScreen(
                         display = appSettings?.display ?: DisplaySettings(), systemBrightness = systemBrightness,
                         canWriteSystemBrightness = canWrite, keepScreenOn = ui.behavior.keepScreenOn,
                         themeMode = ui.profile.theme.mode, device = viewModel.deviceInfo, addresses = addresses, storage = storage,
+                        lock = when {
+                            !hasPin -> LockState.NO_PIN
+                            security.locked -> LockState.LOCKED
+                            else -> LockState.UNLOCKED
+                        },
                     )
                     val actions = remember(viewModel) {
                         object : QuickPanelActions {
                             override fun close() { quickOpen = false }
                             override fun reconnectHomeAssistant() = viewModel.reconnectHomeAssistant()
-                            override fun openHomeAssistantSettings() { quickOpen = false; onOpenHomeAssistantSettings() }
-                            override fun openSystem(screen: SystemScreen) { SystemScreens.open(context, screen) }
+                            override fun openHomeAssistantSettings() = guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenHomeAssistantSettings() }
+                            override fun openSystem(screen: SystemScreen) = guarded(ProtectedAction.SYSTEM) { SystemScreens.open(context, screen) }
                             override fun previewBrightness(level: Float) = viewModel.previewBrightness(level)
                             override fun commitBrightness(level: Float) = viewModel.commitBrightness(level)
                             override fun automaticBrightness() = viewModel.automaticBrightness()
@@ -483,9 +531,10 @@ fun HomeScreen(
                             override fun setNightMode(enabled: Boolean) = viewModel.setNightMode(enabled)
                             override fun setKeepScreenOn(enabled: Boolean) = viewModel.setKeepScreenOn(enabled)
                             override fun setThemeMode(mode: ThemeMode) = viewModel.setThemeMode(mode)
-                            override fun editHome() { quickOpen = false; controlsFor = null; editor.enter() }
-                            override fun openSettings() { quickOpen = false; onOpenSettings() }
-                        override fun openWallpaper() { quickOpen = false; onOpenWallpaperSettings() }
+                            override fun editHome() = guarded(ProtectedAction.EDIT) { quickOpen = false; controlsFor = null; editor.enter() }
+                            override fun openSettings() = guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenSettings() }
+                            override fun openWallpaper() = guarded(ProtectedAction.SETTINGS) { quickOpen = false; onOpenWallpaperSettings() }
+                            override fun toggleLock() = toggleLock()
                         }
                     }
                     QuickPanel(
@@ -503,6 +552,7 @@ fun HomeScreen(
                         onUpdate = viewModel::updateSideHandle,
                         onClose = { sideOpen = false },
                         sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
+                        onCustomize = { proceed -> guarded(ProtectedAction.EDIT, proceed) },
                     )
                 }
 
@@ -529,12 +579,17 @@ fun HomeScreen(
 
                 AnimatedVisibility(menuOpen, enter = fadeIn(), exit = fadeOut()) {
                     HomeMenu(
+                        locked = security.locked,
+                        hasPin = hasPin,
                         onDismiss = { menuOpen = false },
-                        onApps = { menuOpen = false; drawerOpen = true },
-                        onEdit = { menuOpen = false; controlsFor = null; editor.enter() },
+                        onApps = { menuOpen = false; guarded(ProtectedAction.APPS) { drawerOpen = true } },
+                        onEdit = { menuOpen = false; guarded(ProtectedAction.EDIT) { controlsFor = null; editor.enter() } },
                         onQuickPanel = { menuOpen = false; quickOpen = true },
                         onShortcuts = { menuOpen = false; sideOpen = true },
-                        onSettings = { menuOpen = false; onOpenSettings() },
+                        onSettings = { menuOpen = false; guarded(ProtectedAction.SETTINGS) { onOpenSettings() } },
+                        onLock = { menuOpen = false; viewModel.lockNow() },
+                        onUnlock = { menuOpen = false; guarded(ProtectedAction.UNLOCK) { scope.launch { viewModel.unlock() } } },
+                        onExit = { menuOpen = false; exitToSystemLauncher() },
                     )
                 }
 
@@ -550,7 +605,7 @@ fun HomeScreen(
                         onLaunch = viewModel::launch,
                         onAppInfo = viewModel::openAppInfo,
                         onUninstall = viewModel::uninstall,
-                        onOpenSettings = { drawerOpen = false; onOpenSettings() },
+                        onOpenSettings = { guarded(ProtectedAction.SETTINGS) { drawerOpen = false; onOpenSettings() } },
                         onClose = { drawerOpen = false },
                     )
                 }
@@ -565,6 +620,10 @@ fun HomeScreen(
                     }
                 }
                 AlertOverlay(alerts, appSettings?.alerts ?: AlertSettings(), alertActions)
+
+                pinRequest?.let { request ->
+                    PinPrompt(request, verify = viewModel::verifyPin, onDone = { ok -> pinRequest = null; if (ok) request.onSuccess() })
+                }
             }
         }
     }
@@ -586,12 +645,17 @@ private fun PageDots(count: Int, current: Int) {
 
 @Composable
 private fun HomeMenu(
+    locked: Boolean,
+    hasPin: Boolean,
     onDismiss: () -> Unit,
     onApps: () -> Unit,
     onEdit: () -> Unit,
     onQuickPanel: () -> Unit,
     onShortcuts: () -> Unit,
     onSettings: () -> Unit,
+    onLock: () -> Unit,
+    onUnlock: () -> Unit,
+    onExit: () -> Unit,
 ) {
     val c = LauncherTheme.colors
     Box(
@@ -610,6 +674,13 @@ private fun HomeMenu(
                     MenuItem(Icons.Filled.Tune, "Painel rápido", onQuickPanel)
                     MenuItem(Icons.Filled.Widgets, "Atalhos", onShortcuts)
                     MenuItem(Icons.Filled.Settings, "Configurações", onSettings)
+                    when {
+                        locked -> {
+                            MenuItem(Icons.Filled.LockOpen, "Liberar tela", onUnlock)
+                            MenuItem(Icons.AutoMirrored.Filled.ExitToApp, "Retornar ao launcher do Android", onExit)
+                        }
+                        hasPin -> MenuItem(Icons.Filled.Lock, "Bloquear tela", onLock)
+                    }
                 }
             }
         }
@@ -627,4 +698,42 @@ private fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.widthIn(min = 200.dp))
     }
+}
+
+/** Ação protegida esperando o PIN. */
+private class PinRequest(val action: ProtectedAction, val onSuccess: () -> Unit)
+
+@Composable
+private fun PinPrompt(request: PinRequest, verify: suspend (String) -> PinCheck, onDone: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var error by remember(request) { mutableStateOf<String?>(null) }
+    var attempt by remember(request) { mutableStateOf(0) }
+    var waitUntil by remember(request) { mutableStateOf(0L) }
+    var checking by remember(request) { mutableStateOf(false) }
+    val secondsLeft = rememberSecondsLeft(waitUntil)
+    PinDialog(
+        title = request.action.label,
+        subtitle = "Digite o PIN da central",
+        error = if (secondsLeft > 0) "Muitas tentativas. Tente de novo em ${secondsLeft}s." else error,
+        enabled = secondsLeft == 0 && !checking,
+        attempt = attempt,
+        onSubmit = { pin ->
+            checking = true
+            scope.launch {
+                when (val result = verify(pin)) {
+                    PinCheck.Ok -> onDone(true)
+                    is PinCheck.Wrong -> {
+                        attempt++
+                        error = if (result.attemptsBeforeWait > 0) "PIN incorreto. Mais ${result.attemptsBeforeWait} tentativa(s) antes de esperar." else "PIN incorreto."
+                    }
+                    is PinCheck.Wait -> {
+                        attempt++
+                        waitUntil = result.untilMillis
+                    }
+                }
+                checking = false
+            }
+        },
+        onDismiss = { onDone(false) },
+    )
 }

@@ -219,6 +219,23 @@ Regras de dependência:
   `payload.py`, sem dependência do HA (testes rápidos); `test_ha.py` carrega a integração num
   Home Assistant de verdade e confere serviços, entidade, evento, configuração e remoção.
 
+### Quiosque e segurança (etapa 8)
+
+- **PIN** (`core:model/Security.kt`): só o hash PBKDF2-HMAC-SHA256 (sal aleatório, 60 mil
+  iterações) é guardado, e no `SecretStore` (cifrado com chave do Keystore). Um PIN tem poucas
+  combinações; o que segura tentativa e erro é a espera crescente (`PinPolicy`), gravada também
+  no cofre — reiniciar o app não zera a contagem.
+- **Regras** (`SecuritySettings.needsPin`): sem PIN, nada é protegido; com o modo bloqueado,
+  configurações e edição sempre pedem, apps e telas do Android conforme as opções; liberar e
+  sair pedem mesmo durante a liberação temporária. Testadas na JVM.
+- **Tela inicial**: toda entrada protegida passa por `guarded(ação) { … }` — gestos, menu,
+  painel rápido, gaveta, editor, "Personalizar" dos atalhos e o aviso de HA não configurado.
+- **Fixação** (`KioskManager` + `MainActivity`): entra em Lock Task quando bloqueada e com a
+  opção ligada, sai ao liberar. Com Device Owner, aplica `setLockTaskPackages`,
+  `setLockTaskFeatures` (Início e tela de bloqueio sempre; status, energia e notificações
+  conforme a escolha) e a tela inicial permanente; refixa ao voltar à tela. Sem Device Owner,
+  o Android pede confirmação: pedimos uma vez por bloqueio, sem insistir se a pessoa recusar.
+
 ## Permissões
 
 | Permissão | Quando | Por quê |
@@ -234,7 +251,7 @@ Regras de dependência:
 | `BLUETOOTH` (até Android 11) | sempre (normal, sem pedido) | Painel rápido: saber se o Bluetooth está ligado. |
 | `WRITE_SETTINGS` (concedida pelo usuário) | opcional | Brilho do aparelho todo; sem ela, o brilho vale só com a central visível. |
 | `SYSTEM_ALERT_WINDOW` | não usada | A seta lateral existe só na central; por cima de outros apps exigiria esta permissão. |
-| Device Owner (via `adb`) | opcional | Modo quiosque integral. |
+| Device Owner (via `adb`, receptor `KioskAdminReceiver`) | opcional | Modo quiosque integral: Lock Task sem confirmação e tela inicial permanente. |
 
 Não pedimos localização nem armazenamento: papéis de parede usam o seletor de fotos do sistema
 e o nome da rede Wi-Fi (que exigiria localização) não é exibido.

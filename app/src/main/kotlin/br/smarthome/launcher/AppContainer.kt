@@ -1,5 +1,6 @@
 package br.smarthome.launcher
 
+import android.content.ComponentName
 import android.content.Context
 import br.smarthome.launcher.data.AlertCenter
 import br.smarthome.launcher.data.AlertSounds
@@ -7,12 +8,15 @@ import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
 import br.smarthome.launcher.data.InstalledAppsRepository
+import br.smarthome.launcher.data.KioskManager
 import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.SecretStore
+import br.smarthome.launcher.data.SecurityRepository
 import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.data.SystemBrightness
 import br.smarthome.launcher.data.WallpaperRepository
+import br.smarthome.launcher.kiosk.KioskAdminReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +43,13 @@ class AppContainer(context: Context) {
     val wallpapers = WallpaperRepository(appContext)
     val alertCenter = AlertCenter(appContext, appScope, homeAssistant, settingsRepository, defaultDeviceName = DeviceInfo.current().model)
     val alertSounds = AlertSounds(appContext)
+
+    val security = SecurityRepository(secretStore, settingsRepository, appScope)
+    val kiosk = KioskManager(
+        appContext,
+        admin = ComponentName(appContext, KioskAdminReceiver::class.java),
+        home = ComponentName(appContext, MainActivity::class.java),
+    )
 
     /** A central está na tela (atividade iniciada). Atualizado pela MainActivity. */
     val visible = MutableStateFlow(false)

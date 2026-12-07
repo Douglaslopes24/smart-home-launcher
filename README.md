@@ -29,6 +29,8 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Papel de parede:** foto da galeria ou da câmera, ou um dos fundos do app; enquadramento,
   desfoque, brilho, contraste e escurecimento; troca automática por horário. Os cartões ganham
   vidro fosco de verdade sobre o fundo.
+- **Modo bloqueado com PIN** para painéis de parede: protege configurações, edição e apps;
+  fixação da central na tela; quiosque integral com Device Owner.
 - **Alertas do Home Assistant** na tela: faixa, cartão ou tela cheia, com imagem, câmera, som,
   prioridade e botões que acionam a casa; notificações e conexão em segundo plano opcionais;
   histórico. Integração própria para o Home Assistant via HACS.
@@ -53,6 +55,22 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 
 O token precisa ser de um usuário administrador para listar áreas e dispositivos; sem isso a
 conexão funciona, mas as entidades aparecem sem área.
+
+## Modo bloqueado e quiosque
+
+Em **Configurações → Segurança**: defina um PIN e ligue o **modo bloqueado**. Configurações,
+edição da tela e (se marcado) apps e telas do Android passam a pedir o PIN; os controles da
+casa continuam livres. No menu do toque longo ficam **Liberar tela**, **Bloquear tela** e
+**Retornar ao launcher do Android**.
+
+**Fixar a central na tela** usa o Lock Task Mode do Android:
+
+- **Sem Device Owner** é a "fixação de app": o Android pede confirmação e a pessoa consegue
+  desfazer (Voltar + Recentes). Evita saídas acidentais, não é bloqueio total.
+- **Com Device Owner** a fixação é total e a central vira a tela inicial permanente. Num aparelho
+  dedicado e **sem contas**, com depuração USB, rode o comando mostrado na seção Segurança
+  (`adb shell dpm set-device-owner <pacote>/br.smarthome.launcher.kiosk.KioskAdminReceiver`).
+  Para desfazer: **Deixar de ser Device Owner**, na mesma seção.
 
 ## Alertas do Home Assistant
 

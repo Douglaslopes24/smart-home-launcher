@@ -47,6 +47,20 @@
             android:name=".alerts.AlertActionReceiver"
             android:exported="false" />
 
+        <!-- Modo quiosque integral (Device Owner, provisionado pelo usuário via adb). Exportado
+             porque quem o chama é o sistema; a permissão BIND_DEVICE_ADMIN garante isso. -->
+        <receiver
+            android:name=".kiosk.KioskAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Só para o app de câmera gravar a foto do papel de parede (arquivo temporário). -->
         <provider
             android:name="androidx.core.content.FileProvider"

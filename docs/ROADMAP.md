@@ -105,8 +105,18 @@ na interface — nada de botões sem ação).
       testada num Home Assistant real (pytest-homeassistant-custom-component), também no CI
 - [ ] Vídeo ao vivo da câmera no alerta — vem com a etapa de câmeras (hoje: imagem a cada 2 s)
 
-## Etapa 8 — Quiosque e segurança
-- [ ] PIN, modo bloqueado, Lock Task Mode, suporte a Device Owner
+## Etapa 8 — Quiosque e segurança ✅
+- [x] PIN de 4 a 8 dígitos, guardado só como hash (PBKDF2) no cofre cifrado; espera crescente
+      após 5 erros (30 s dobrando até 15 min), que não zera ao fechar o app
+- [x] Modo bloqueado: configurações, edição da tela e, se marcado, gaveta de apps e telas do
+      Android pedem o PIN; controles da casa, atalhos e alertas continuam livres; liberação
+      temporária de 5 minutos
+- [x] Liberar tela, bloquear tela, acessar configurações e retornar ao launcher do Android,
+      pelo menu do toque longo e pelo painel rápido
+- [x] Fixar a central na tela (Lock Task) enquanto bloqueada: com Device Owner, fixação total e
+      tela inicial permanente, com escolha de barra de status, menu de energia e notificações;
+      sem Device Owner, a fixação do Android (pede confirmação, pode ser desfeita) — dito na tela
+- [x] Device Owner: passo a passo e comando prontos na seção Segurança; desfazer pelo app
 
 ## Etapa 9 — Brilho inteligente
 - [ ] Regras por horário, luz ambiente, entidades do HA; modo noturno; tela escura programada

@@ -16,7 +16,9 @@ import br.smarthome.launcher.data.InstalledAppsRepository
 import br.smarthome.launcher.data.LayoutRepository
 import br.smarthome.launcher.data.NetworkMonitor
 import br.smarthome.launcher.data.NetworkStatus
+import br.smarthome.launcher.data.PinCheck
 import br.smarthome.launcher.data.RadioState
+import br.smarthome.launcher.data.SecurityRepository
 import br.smarthome.launcher.data.SettingsRepository
 import br.smarthome.launcher.data.StorageStatus
 import br.smarthome.launcher.data.SystemBrightness
@@ -33,6 +35,8 @@ import br.smarthome.launcher.model.AppSettings
 import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.LauncherBehavior
 import br.smarthome.launcher.model.Profile
+import br.smarthome.launcher.model.ProtectedAction
+import br.smarthome.launcher.model.SecuritySettings
 import br.smarthome.launcher.model.SideHandleSettings
 import br.smarthome.launcher.model.ThemeMode
 import br.smarthome.launcher.model.updateActiveProfile
@@ -68,6 +72,7 @@ class HomeViewModel(
     private val systemBrightness: SystemBrightness,
     private val wallpapers: WallpaperRepository,
     private val alertCenter: AlertCenter,
+    private val security: SecurityRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState?> = combine(
@@ -166,6 +171,21 @@ class HomeViewModel(
     fun canWriteSystemBrightness(): Boolean = systemBrightness.canWrite()
 
     suspend fun loadWallpaper(name: String): ImageBitmap? = wallpapers.load(name)?.asImageBitmap()
+
+    // ------------------------------------------------------------ bloqueio
+
+    val securitySettings: StateFlow<SecuritySettings> = security.settings
+    val hasPin: StateFlow<Boolean> = security.hasPin
+
+    fun needsPin(action: ProtectedAction): Boolean = security.needsPin(action)
+
+    suspend fun verifyPin(pin: String): PinCheck = security.verify(pin)
+
+    fun lockNow() {
+        viewModelScope.launch { security.lockNow() }
+    }
+
+    suspend fun unlock() = security.unlock()
 
     // ------------------------------------------------------------ alertas
 

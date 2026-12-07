@@ -16,6 +16,9 @@
          feito nas telas do sistema, que é o que o Android permite a apps comuns. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Bluetooth e Wi-Fi não são obrigatórios: sem eles, o painel só não mostra esses blocos. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
     <!-- Opcional: só vale se o usuário conceder em "Modificar configurações do sistema",
          para o controle de brilho do painel alterar o brilho do aparelho todo. -->
