@@ -183,3 +183,10 @@ na interface — nada de botões sem ação).
 - [x] Widget Apps: apps escolhidos e ordenados, grade automática ou fixa, com ou sem nome
 - [x] Abrir app pelo widget ou pelos atalhos respeita o PIN do modo bloqueado
 - [x] Testes: modelo (JVM) e captura de tela
+
+## Etapa 16 — Painel da seta lateral ✅
+- [x] Cabeçalho com hora, data, tempo e conexão; largura do painel
+- [x] Seções com nome e formato (cartões, lista, ícones, grandes), em sequência ou em abas
+- [x] Atalhos de páginas, perfis e ações da central, além de dispositivos e apps
+- [x] Atalhos antigos migram para a primeira seção sem perda
+- [x] Testes: modelo (JVM) e capturas de tela (seções, abas e personalização)

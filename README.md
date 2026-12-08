@@ -48,8 +48,10 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 - **Painel rápido** (deslize para baixo): conexão com o Home Assistant e "Tentar agora", brilho,
   internet, Wi-Fi, Bluetooth, modo noturno, economia de energia, tela sempre ligada, tema e dados
   do aparelho.
-- **Seta lateral de atalhos:** abre um painel com luzes, ar-condicionado, cenas, mídia e apps
-  escolhidos pelo usuário; lado, posição, tamanho, aparência e ações personalizáveis.
+- **Painel da seta lateral:** cabeçalho com hora, data, tempo e estado da conexão; seções com
+  nome e formato próprio (cartões, lista, ícones ou grandes), em sequência ou em abas; atalhos para
+  dispositivos do Home Assistant, apps, páginas, perfis e ações da central (modo noturno, câmeras,
+  bloquear, protetor de tela, painel rápido, editar, configurações, reconectar).
 - **Editor visual da tela:** arraste, redimensione, alinhe (guias e grade), configure, duplique,
   oculte, exclua e reordene widgets; adicione, renomeie e reordene páginas; desfazer/refazer e
   salvamento automático.
@@ -184,6 +186,23 @@ quais aparecem e em que ordem. Os ícones se ajustam ao tamanho do widget, com o
 colunas automáticas ou fixas. App desinstalado aparece apagado, com o nome salvo. No modo
 bloqueado, abrir um app pede o PIN (se marcado em Segurança). Para voltar a ter a gaveta
 completa: **Configurações → Launcher → Gaveta com todos os apps**.
+
+### Painel da seta lateral
+
+Toque na seta (ou arraste-a para dentro) e use **Personalizar**:
+
+- **Painel:** cabeçalho com hora, data e conexão (e o tempo de uma entidade `weather`), largura
+  (estreito, médio ou largo), **seções em abas** e **fechar ao abrir** (depois de um app, uma
+  página, um perfil ou uma ação; tocar em dispositivos mantém o painel aberto).
+- **Seções:** crie quantas quiser ("Favoritos", "Sala", "Cenas"…), dê nome, escolha o formato
+  (**Cartões** com o widget de cada dispositivo, **Lista** compacta, **Ícones** redondos ou
+  **Grandes**) e reordene seções e itens.
+- **Itens:** dispositivos do Home Assistant (toque aciona, toque longo abre os controles), apps,
+  páginas, perfis e ações da central. Página ou perfil que não existe mais aparece apagado.
+- **Seta:** lado, tamanho, aparência, opacidade, posição, animação e o que fazem o toque e o
+  toque longo.
+
+Os atalhos que você já tinha viram a primeira seção, sem perder nada.
 
 ### Personalizar cada widget
 

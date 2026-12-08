@@ -105,11 +105,13 @@ import br.smarthome.launcher.feature.launcher.editor.EditorMessage
 import br.smarthome.launcher.feature.launcher.editor.EditorPanel
 import br.smarthome.launcher.feature.launcher.editor.EditorViewModel
 import br.smarthome.launcher.feature.launcher.panels.LockState
+import br.smarthome.launcher.feature.launcher.panels.NamedTarget
 import br.smarthome.launcher.feature.launcher.panels.QuickPanel
 import br.smarthome.launcher.feature.launcher.panels.QuickPanelActions
 import br.smarthome.launcher.feature.launcher.panels.QuickPanelState
 import br.smarthome.launcher.feature.launcher.panels.SideHandle
 import br.smarthome.launcher.feature.launcher.panels.SidePanel
+import br.smarthome.launcher.feature.launcher.panels.SidePanelHost
 import br.smarthome.launcher.feature.launcher.panels.sidePanelTransitions
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.feature.launcher.widgets.PageCanvas
@@ -124,6 +126,7 @@ import br.smarthome.launcher.model.DisplaySettings
 import br.smarthome.launcher.model.EditorPrefs
 import br.smarthome.launcher.model.HandleAction
 import br.smarthome.launcher.model.OledProtection
+import br.smarthome.launcher.model.PanelAction
 import br.smarthome.launcher.model.PixelShift
 import br.smarthome.launcher.model.ProtectedAction
 import br.smarthome.launcher.model.ScreenOrientation
@@ -316,6 +319,8 @@ fun HomeScreen(
     }
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var saverOn by remember { mutableStateOf(false) }
+    /** Protetor ligado na hora pelo atalho do painel (não depende do tempo sem toque). */
+    var manualSaver by remember { mutableStateOf(false) }
     val saverBlocked = editing || viewer != null || cameraCenterOpen || alerts.isNotEmpty() || pinRequest != null
     LaunchedEffect(lastTouch, oled.screensaver, oled.screensaverAfterMinutes, saverBlocked) {
         saverOn = false
@@ -607,10 +612,35 @@ override fun switchProfile(id: String) = guarded(ProtectedAction.EDIT) { viewMod
                 AnimatedVisibility(sideOpen && !editing, enter = fadeIn(), exit = fadeOut()) {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
                     val (enter, exit) = remember(sideHandle.side, sideHandle.animation, sideHandle.position) { sidePanelTransitions(sideHandle) }
+                    val panelHost = object : SidePanelHost {
+                        override val pages get() = pages.map { NamedTarget(it.id, it.name) }
+                        override val profiles get() = profileList.map { (id, name) -> NamedTarget(id, name) }
+                        override val activeProfileId get() = ui.profile.id
+                        override val nightMode get() = appSettings?.display?.nightMode == true
+                        override fun goToPage(pageId: String) {
+                            val index = pages.indexOfFirst { it.id == pageId }
+                            if (index >= 0) scope.launch { pagerState.animateScrollToPage(index) }
+                        }
+                        override fun switchProfile(profileId: String) = guarded(ProtectedAction.EDIT) { viewModel.activateProfile(profileId) }
+                        override fun run(action: PanelAction) {
+                            when (action) {
+                                PanelAction.QUICK_PANEL -> { sideOpen = false; quickOpen = true }
+                                PanelAction.CAMERAS -> { sideOpen = false; cameraCenterOpen = true }
+                                PanelAction.NIGHT_MODE -> viewModel.setNightMode(!nightMode)
+                                PanelAction.SCREENSAVER -> { sideOpen = false; manualSaver = true }
+                                PanelAction.LOCK -> { sideOpen = false; viewModel.lockNow() }
+                                PanelAction.FIRST_PAGE -> scope.launch { pagerState.animateScrollToPage(0) }
+                                PanelAction.EDIT -> guarded(ProtectedAction.EDIT) { sideOpen = false; controlsFor = null; editor.enter() }
+                                PanelAction.SETTINGS -> guarded(ProtectedAction.SETTINGS) { sideOpen = false; onOpenSettings() }
+                                PanelAction.RECONNECT -> viewModel.reconnectHomeAssistant()
+                            }
+                        }
+                    }
                     SidePanel(
                         sideHandle, apps, viewModel::loadIcon,
                         onLaunchApp = { app -> guarded(ProtectedAction.APPS) { if (viewModel.launch(app, null)) sideOpen = false } },
                         appDrawerEnabled = drawerEnabled,
+                        host = panelHost,
                         onUpdate = viewModel::updateSideHandle,
                         onClose = { sideOpen = false },
                         sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
@@ -704,8 +734,8 @@ override fun switchProfile(id: String) = guarded(ProtectedAction.EDIT) { viewMod
                     )
                 }
 
-                if (saverOn && !saverBlocked) {
-                    Screensaver(minuteNow.value, onWake = { lastTouch = System.currentTimeMillis() })
+                if ((saverOn || manualSaver) && !saverBlocked) {
+                    Screensaver(minuteNow.value, onWake = { manualSaver = false; lastTouch = System.currentTimeMillis() })
                 }
 
                 // Tela escura: preta por cima de tudo, menos dos alertas; um toque acende.

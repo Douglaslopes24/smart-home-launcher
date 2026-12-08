@@ -168,6 +168,78 @@ class PanelsScreenshotTest {
         }
     }
 
+    private val host = object : br.smarthome.launcher.feature.launcher.panels.SidePanelHost {
+        override val pages = listOf(br.smarthome.launcher.feature.launcher.panels.NamedTarget("p1", "Início"), br.smarthome.launcher.feature.launcher.panels.NamedTarget("p2", "Segurança"))
+        override val profiles = listOf(br.smarthome.launcher.feature.launcher.panels.NamedTarget("dia", "Dia"), br.smarthome.launcher.feature.launcher.panels.NamedTarget("noite", "Noite"))
+        override val activeProfileId = "dia"
+        override val nightMode = true
+    }
+
+    private val sections = SideHandleSettings(
+        headerWeatherEntityId = "weather.casa",
+        sections = listOf(
+            br.smarthome.launcher.model.ShortcutSection(
+                "rapido", "Rápido", br.smarthome.launcher.model.SectionLayout.ICONS,
+                listOf(
+                    br.smarthome.launcher.model.ActionShortcut("a1", br.smarthome.launcher.model.PanelAction.NIGHT_MODE),
+                    br.smarthome.launcher.model.ActionShortcut("a2", br.smarthome.launcher.model.PanelAction.CAMERAS),
+                    br.smarthome.launcher.model.ActionShortcut("a3", br.smarthome.launcher.model.PanelAction.LOCK),
+                    br.smarthome.launcher.model.EntityShortcut("e1", "scene.cinema"),
+                ),
+            ),
+            br.smarthome.launcher.model.ShortcutSection(
+                "sala", "Sala", br.smarthome.launcher.model.SectionLayout.LIST,
+                listOf(EntityShortcut("l1", "light.sala"), EntityShortcut("l2", "switch.cafeteira", title = "Café"), EntityShortcut("l3", "climate.ar_quarto")),
+            ),
+            br.smarthome.launcher.model.ShortcutSection(
+                "ir", "Ir para", br.smarthome.launcher.model.SectionLayout.GRID,
+                listOf(
+                    br.smarthome.launcher.model.PageShortcut("g1", "p2"),
+                    br.smarthome.launcher.model.ProfileShortcut("g2", "noite"),
+                    br.smarthome.launcher.model.PageShortcut("g3", "apagada"),
+                ),
+            ),
+        ),
+    )
+
+    private val withWeather = TestEnvironment(
+        entityMap = env.entities.value + (
+            "weather.casa" to entity("weather.casa", "sunny", """{"friendly_name":"Casa","temperature":28,"temperature_unit":"°C"}""")
+            ),
+    )
+
+    @Test
+    fun painelComSecoes() {
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+        paparazzi.snapshot {
+            ScreenshotFrame(env = withWeather) {
+                SidePanel(sections, apps = emptyList(), loadIcon = { _, _ -> null }, onLaunchApp = {}, onUpdate = {}, onClose = {}, host = host)
+            }
+        }
+    }
+
+    @Test
+    fun painelEmAbas() {
+        paparazzi.snapshot {
+            ScreenshotFrame(env = withWeather) {
+                SidePanel(
+                    sections.copy(useTabs = true, panelWidth = br.smarthome.launcher.model.PanelWidth.WIDE, showHeader = false),
+                    apps = emptyList(), loadIcon = { _, _ -> null }, onLaunchApp = {}, onUpdate = {}, onClose = {}, host = host,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun personalizarSecoes() {
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 3400))
+        paparazzi.snapshot {
+            ScreenshotFrame(env = withWeather) {
+                SidePanel(sections, apps = emptyList(), loadIcon = { _, _ -> null }, onLaunchApp = {}, onUpdate = {}, onClose = {}, startEditing = true, host = host)
+            }
+        }
+    }
+
     @Test
     fun aparenciasDaSeta() {
         paparazzi.snapshot {

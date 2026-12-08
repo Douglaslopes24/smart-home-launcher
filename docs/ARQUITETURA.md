@@ -284,6 +284,22 @@ Regras de dependência:
   tamanho (a hierarquia não depende do comprimento do texto). Entidades respondem ao toque
   conforme o domínio.
 
+### Painel da seta lateral (etapa 16)
+
+- **Seções** (`ShortcutSection`: nome, formato, itens) em `SideHandleSettings.sections`. Enquanto
+  for null, `effectiveSections` mostra os atalhos antigos como uma seção só; a primeira edição
+  grava as seções e esvazia a lista antiga (sem duplicar). As operações são puras e testadas.
+- **Novos atalhos**: `PageShortcut`, `ProfileShortcut` e `ActionShortcut` (`PanelAction`), além de
+  entidades e apps. A tela inicial entrega um `SidePanelHost` (páginas, perfis, modo noturno e a
+  execução das ações), então o painel continua testável por captura de tela, com um host de teste.
+- **Formatos**: cartões (o widget de cada dispositivo; tempo, clima, mídia e câmera na linha
+  toda), grandes, lista (toque aciona, toque longo abre os controles) e ícones (4 por linha).
+  Itens fora do formato de widget passam por um `ItemView` comum (título, estado, ícone ou app,
+  ativo, ausente, toques).
+- **Proteções**: trocar de perfil, editar e abrir configurações pedem o PIN como no resto da
+  central; abrir app também (etapa 15). O protetor de tela pelo atalho tem estado próprio
+  (`manualSaver`), porque o toque que o aciona zeraria o contador de inatividade.
+
 ### Apps escolhidos no lugar da gaveta (etapa 15)
 
 - `LauncherBehavior.appDrawerEnabled` (padrão desligado) controla todas as entradas da gaveta:

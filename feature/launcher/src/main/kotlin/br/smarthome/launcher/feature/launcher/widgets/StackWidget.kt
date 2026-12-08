@@ -152,7 +152,7 @@ private fun EntityLine(item: StackItem.Entity, showIcon: Boolean, modifier: Modi
 }
 
 /** Toque num item de entidade: liga/desliga, executa ou abre os controles, conforme o tipo. */
-private fun entityTapAction(entity: EntityState, env: WidgetEnvironment): (() -> Unit)? = when (entity.domain) {
+internal fun entityTapAction(entity: EntityState, env: WidgetEnvironment): (() -> Unit)? = when (entity.domain) {
     "light", "switch", "input_boolean", "fan", "automation" -> ({ env.callService(entity.domain, "toggle", entity.entityId) })
     "scene", "script" -> ({ env.callService(entity.domain, "turn_on", entity.entityId) })
     "button", "input_button" -> ({ env.callService(entity.domain, "press", entity.entityId) })
