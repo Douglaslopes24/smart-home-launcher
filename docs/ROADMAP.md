@@ -169,3 +169,11 @@ na interface — nada de botões sem ação).
 - [x] Queda automática para MJPEG (e nova tentativa a cada 5 min); tela cheia WebRTC → HLS → MJPEG
 - [x] Modo por widget: tempo real, imagens ao vivo ou foto periódica
 - [x] Testes: sinalização e fila de candidatos (JVM) e página do player num Chromium real
+
+## Etapa 14 — Widgets personalizáveis e cartão combinado ✅
+- [x] Nível de detalhe por widget (simples, padrão, completo) e cada parte uma a uma
+- [x] Trocar ou tirar o ícone (catálogo com ~60 ícones em grupos)
+- [x] Relógio: estilos Neon e "hora e minuto em cores", formatos de data, saudação, tempo ao lado
+      da hora e alinhamento
+- [x] Cartão combinado: relógio, data, saudação, tempo, entidades e texto, vertical ou lado a lado
+- [x] Testes: modelo (JVM) e capturas de tela de cada novidade

@@ -45,6 +45,7 @@ import br.smarthome.launcher.ha.double
 import br.smarthome.launcher.ha.string
 import br.smarthome.launcher.model.ForecastMode
 import br.smarthome.launcher.model.WeatherSpec
+import br.smarthome.launcher.model.WidgetPart
 import kotlinx.coroutines.flow.flowOf
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -79,20 +80,39 @@ fun WeatherWidget(spec: WeatherSpec) = EntityGate(spec) { entity ->
     val unit = a.string("temperature_unit") ?: "°"
     val temperature = a.double("temperature")?.let { EntityFormatting.number(it, if (unit.startsWith("°")) "°" else unit, 0) } ?: "—"
     val (icon, tint) = weatherIcon(entity.state, ws.text)
-    val details = listOfNotNull(
-        EntityFormatting.weatherConditions[entity.state] ?: entity.state,
-        a.double("humidity")?.let { "Umidade ${EntityFormatting.number(it, "%", 0)}" },
-    ).joinToString(" · ")
-    val title = spec.title
+    val condition = (EntityFormatting.weatherConditions[entity.state] ?: entity.state).takeIf { ws.shows(WidgetPart.STATE) }
+    val humidity = a.double("humidity")?.let { "Umidade ${EntityFormatting.number(it, "%", 0)}" }
+    // Completo: a 2ª linha vira os detalhes (umidade, vento, sensação), em vez do nome.
+    val extras = if (ws.shows(WidgetPart.INFO)) {
+        listOfNotNull(
+            humidity,
+            a.double("wind_speed")?.let { "Vento ${EntityFormatting.number(it, a.string("wind_speed_unit") ?: "km/h", 0)}" },
+            a.double("apparent_temperature")?.let { "Sensação ${EntityFormatting.number(it, "°", 0)}" },
+        ).joinToString(" · ").ifEmpty { null }
+    } else null
+    val name = (spec.title ?: entity.friendlyName).takeIf { ws.shows(WidgetPart.NAME) }
+    val headline = when {
+        spec.title != null && name != null -> name
+        extras != null -> condition ?: name ?: ""
+        else -> listOfNotNull(condition, humidity).joinToString(" · ").ifEmpty { name.orEmpty() }
+    }
+    val subtitle = when {
+        extras != null -> extras
+        spec.title != null && name != null -> listOfNotNull(condition, humidity).joinToString(" · ")
+        else -> name?.takeIf { it != headline }.orEmpty()
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxHeight = maxHeight
         val boxWidth = maxWidth
-        val showForecast = items.isNotEmpty() && boxHeight >= 110.dp
+        val showForecast = items.isNotEmpty() && boxHeight >= 110.dp && ws.shows(WidgetPart.BAR)
+        val icon = shownIcon(icon)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().weight(if (showForecast) 0.55f else 1f), verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(min(boxHeight * (if (showForecast) 0.4f else 0.7f), 72.dp)))
-                Spacer(Modifier.width(12.dp))
+                if (icon != null) {
+                    Icon(icon, null, tint = if (LocalWidgetStyle.current.iconOverride != null) ws.text else tint, modifier = Modifier.size(min(boxHeight * (if (showForecast) 0.4f else 0.7f), 72.dp)))
+                    Spacer(Modifier.width(12.dp))
+                }
                 AutoSizeText(
                     temperature, Modifier.fillMaxHeight().width(boxWidth * 0.3f),
                     TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.Light), ws.text,
@@ -100,12 +120,12 @@ fun WeatherWidget(spec: WeatherSpec) = EntityGate(spec) { entity ->
                 )
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     AutoSizeText(
-                        title ?: details, Modifier.fillMaxWidth().weight(1f),
+                        headline, Modifier.fillMaxWidth().weight(1f),
                         TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.Medium), ws.text,
                         maxFontSize = 20.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart,
                     )
                     AutoSizeText(
-                        if (title != null) details else entity.friendlyName, Modifier.fillMaxWidth().weight(0.85f),
+                        subtitle, Modifier.fillMaxWidth().weight(0.85f),
                         TextStyle(fontFamily = ws.fontFamily), ws.muted,
                         maxFontSize = 16.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart,
                     )

@@ -2,6 +2,9 @@ package br.smarthome.launcher.feature.launcher.picker
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -165,4 +168,50 @@ internal fun AppPicker(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
         )
     }
+}
+
+/** Grade de ícones do catálogo; "Padrão" volta ao ícone do tipo. */
+@Composable
+internal fun IconPicker(title: String, current: String?, defaultIcon: androidx.compose.ui.graphics.vector.ImageVector, onPick: (String?) -> Unit, onBack: () -> Unit) {
+    val c = LauncherTheme.colors
+    SettingsRow("Voltar", subtitle = title, icon = Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack, showChevron = false)
+    RowDivider()
+    SettingsRow(
+        "Padrão", subtitle = "O ícone do tipo, que muda com o estado",
+        icon = defaultIcon, iconTint = if (current == null) c.accent else null,
+        onClick = { onPick(null) }, showChevron = false,
+        trailing = if (current == null) ({ Icon(Icons.Filled.Check, "Atual", tint = c.accent) }) else null,
+    )
+    br.smarthome.launcher.designsystem.IconCatalog.groups.forEach { group ->
+        Text(
+            group.name.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.textMuted,
+            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp),
+        )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            val columns = (maxWidth / 64.dp).toInt().coerceIn(4, 10)
+            androidx.compose.foundation.layout.Column {
+                group.icons.chunked(columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { entry ->
+                            val selected = entry.key == current
+                            androidx.compose.foundation.layout.Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                    .background(if (selected) c.accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable(onClickLabel = entry.label) { onPick(entry.key) }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(entry.icon, entry.label, tint = if (selected) c.accent else c.text, modifier = Modifier.size(28.dp))
+                                Text(entry.label, style = MaterialTheme.typography.labelSmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.padding(8.dp))
 }

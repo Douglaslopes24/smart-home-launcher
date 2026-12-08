@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,7 +38,6 @@ import br.smarthome.launcher.model.ClockStyle
 import br.smarthome.launcher.model.FontChoice
 import br.smarthome.launcher.model.HourFormat
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -61,7 +60,8 @@ fun ClockWidget(spec: ClockSpec) {
 }
 
 private fun defaultFontFor(style: ClockStyle): FontChoice = when (style) {
-    ClockStyle.DIGITAL_THIN, ClockStyle.DIGITAL_RING -> FontChoice.SANS_THIN
+    ClockStyle.DIGITAL_THIN, ClockStyle.DIGITAL_RING, ClockStyle.DIGITAL_GLOW -> FontChoice.SANS_THIN
+    ClockStyle.DIGITAL_SPLIT -> FontChoice.SANS_MEDIUM
     ClockStyle.DIGITAL_BOLD -> FontChoice.SANS_BLACK
     ClockStyle.DIGITAL_MONO -> FontChoice.MONO
     ClockStyle.DIGITAL_STACKED -> FontChoice.SANS_LIGHT
@@ -78,57 +78,78 @@ private fun DigitalClock(spec: ClockSpec, now: ZonedDateTime, is24: Boolean) {
     val colonVisible = !(spec.animated && !spec.showSeconds) || now.second % 2 == 0
     val colon = if (colonVisible) ":" else " "
     val amPm = if (is24) null else if (now.hour < 12) "AM" else "PM"
-    val base = TextStyle(fontFamily = family, color = ws.text, fontWeight = if (spec.style == ClockStyle.DIGITAL_BOLD) FontWeight.Black else null)
+    val glow = if (spec.style == ClockStyle.DIGITAL_GLOW) Shadow(ws.accent, Offset.Zero, blurRadius = 42f) else null
+    val base = TextStyle(fontFamily = family, color = ws.text, fontWeight = if (spec.style == ClockStyle.DIGITAL_BOLD) FontWeight.Black else null, shadow = glow)
+    val align = spec.alignment.toAlignment()
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            when (spec.style) {
-                ClockStyle.DIGITAL_STACKED -> Column(Modifier.fillMaxSize()) {
-                    AutoSizeText(hours.padStart(2, '0'), Modifier.fillMaxWidth().weight(1f), base, ws.text, template = "88", scale = ws.textScale, contentAlignment = Alignment.Center)
-                    AutoSizeText(minutes, Modifier.fillMaxWidth().weight(1f), base, ws.accent, template = "88", scale = ws.textScale, contentAlignment = Alignment.Center)
+    ClockFrame(spec, now) {
+        when (spec.style) {
+            ClockStyle.DIGITAL_STACKED -> Column(Modifier.fillMaxSize()) {
+                AutoSizeText(hours.padStart(2, '0'), Modifier.fillMaxWidth().weight(1f), base, ws.text, template = "88", scale = ws.textScale, contentAlignment = align)
+                AutoSizeText(minutes, Modifier.fillMaxWidth().weight(1f), base, ws.accent, template = "88", scale = ws.textScale, contentAlignment = align)
+            }
+            ClockStyle.DIGITAL_RING -> SecondsRing(now, ws.accent, ws.text.copy(alpha = 0.12f), spec.animated) {
+                AutoSizeText("$hours$colon$minutes", Modifier.fillMaxSize(0.62f), base, ws.text, template = "88:88", scale = ws.textScale, contentAlignment = Alignment.Center)
+            }
+            ClockStyle.DIGITAL_SPLIT -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                AutoSizeText(hours, Modifier.weight(1f).fillMaxHeight(), base, ws.text, template = "88", scale = ws.textScale, contentAlignment = Alignment.CenterEnd)
+                AutoSizeText(colon, Modifier.weight(0.3f).fillMaxHeight(), base, ws.muted, template = ":", scale = ws.textScale, contentAlignment = Alignment.Center)
+                AutoSizeText(minutes, Modifier.weight(1f).fillMaxHeight(), base, ws.accent, template = "88", scale = ws.textScale, contentAlignment = Alignment.CenterStart)
+                if (amPm != null) {
+                    AutoSizeText(amPm, Modifier.weight(0.25f).fillMaxHeight(0.3f), base.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium), ws.muted, template = "PM", scale = ws.textScale)
                 }
-                ClockStyle.DIGITAL_RING -> SecondsRing(now, ws.accent, ws.text.copy(alpha = 0.12f), spec.animated) {
-                    AutoSizeText("$hours$colon$minutes", Modifier.fillMaxSize(0.62f), base, ws.text, template = "88:88", scale = ws.textScale, contentAlignment = Alignment.Center)
-                }
-                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val h = maxHeight
-                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        AutoSizeText(
-                            "$hours$colon$minutes", Modifier.weight(1f).fillMaxHeight(), base, ws.text,
-                            template = if (is24) "88:88" else "18:88", scale = ws.textScale,
-                            contentAlignment = Alignment.Center,
-                        )
-                        // Segundos e AM/PM ficam numa coluna estreita à direita, proporcionais à altura.
-                        if (spec.showSeconds || amPm != null) {
-                            Column(Modifier.weight(0.2f), verticalArrangement = Arrangement.spacedBy(h * 0.04f)) {
-                                if (amPm != null) {
-                                    AutoSizeText(amPm, Modifier.fillMaxWidth().height(h * 0.16f), base.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium), ws.muted, template = "PM", scale = ws.textScale)
-                                }
-                                if (spec.showSeconds) {
-                                    AutoSizeText("%02d".format(now.second), Modifier.fillMaxWidth().height(h * 0.30f), base, ws.accent, template = "88", scale = ws.textScale)
-                                }
+            }
+            else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                val h = maxHeight
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    AutoSizeText(
+                        "$hours$colon$minutes", Modifier.weight(1f).fillMaxHeight(), base, ws.text,
+                        template = if (is24) "88:88" else "18:88", scale = ws.textScale,
+                        contentAlignment = align,
+                    )
+                    // Segundos e AM/PM ficam numa coluna estreita à direita, proporcionais à altura.
+                    if (spec.showSeconds || amPm != null) {
+                        Column(Modifier.weight(0.2f), verticalArrangement = Arrangement.spacedBy(h * 0.04f)) {
+                            if (amPm != null) {
+                                AutoSizeText(amPm, Modifier.fillMaxWidth().height(h * 0.16f), base.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium), ws.muted, template = "PM", scale = ws.textScale)
+                            }
+                            if (spec.showSeconds) {
+                                AutoSizeText("%02d".format(now.second), Modifier.fillMaxWidth().height(h * 0.30f), base, ws.accent, template = "88", scale = ws.textScale)
                             }
                         }
                     }
                 }
             }
         }
-        if (spec.showDate) {
-            DateLine(now, Modifier.fillMaxWidth().weight(0.22f))
-        }
     }
 }
 
+/**
+ * Moldura comum dos relógios: saudação em cima (opcional) e, embaixo, a data e/ou o tempo
+ * (ícone e temperatura), seguindo o alinhamento escolhido.
+ */
 @Composable
-private fun DateLine(now: ZonedDateTime, modifier: Modifier) {
+private fun ClockFrame(spec: ClockSpec, now: ZonedDateTime, clock: @Composable () -> Unit) {
     val ws = LocalWidgetStyle.current
-    val locale = currentLocale()
-    val formatter = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale) }
-    AutoSizeText(
-        formatter.format(now).replaceFirstChar { it.titlecase(locale) },
-        modifier, TextStyle(fontFamily = ws.fontFamily, textAlign = TextAlign.Center), ws.muted,
-        contentAlignment = Alignment.Center, maxFontSize = 64.sp, scale = ws.textScale,
-    )
+    val align = spec.alignment.toAlignment()
+    val textStyle = TextStyle(fontFamily = ws.fontFamily, textAlign = spec.alignment.toTextAlign())
+    val weather = spec.weatherEntityId
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        if (spec.greeting) {
+            AutoSizeText(greetingFor(now.hour), Modifier.fillMaxWidth().weight(0.2f), textStyle, ws.muted, contentAlignment = align, maxFontSize = 48.sp, scale = ws.textScale)
+        }
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = align) { clock() }
+        if (spec.showDate || weather != null) {
+            Row(Modifier.fillMaxWidth().weight(0.22f), verticalAlignment = Alignment.CenterVertically) {
+                if (spec.showDate) {
+                    AutoSizeText(formatDate(now, spec.dateStyle), Modifier.weight(1f).fillMaxHeight(), textStyle, ws.muted, contentAlignment = align, maxFontSize = 64.sp, scale = ws.textScale)
+                }
+                if (weather != null) {
+                    WeatherChip(weather, Modifier.weight(if (spec.showDate) 0.45f else 1f).fillMaxHeight(), ws.text, if (spec.showDate) Alignment.CenterEnd else align)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -151,8 +172,8 @@ private fun SecondsRing(now: ZonedDateTime, accent: Color, track: Color, animate
 @Composable
 private fun AnalogClock(spec: ClockSpec, now: ZonedDateTime) {
     val ws = LocalWidgetStyle.current
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+    ClockFrame(spec, now) {
+        run {
             Canvas(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).padding(2.dp)) {
                 val minimal = spec.style == ClockStyle.ANALOG_MINIMAL
                 drawFace(minimal, ws.text, ws.muted)
@@ -167,7 +188,6 @@ private fun AnalogClock(spec: ClockSpec, now: ZonedDateTime) {
                 drawCircle(Color.Black.copy(alpha = 0.5f), radius = r * 0.018f)
             }
         }
-        if (spec.showDate) DateLine(now, Modifier.fillMaxWidth().weight(0.18f))
     }
 }
 

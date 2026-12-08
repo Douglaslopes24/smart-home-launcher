@@ -173,6 +173,26 @@ Toque longo na tela → **Editar tela inicial**.
 - Tudo é salvo sozinho. Retrato e paisagem têm disposições próprias; em **Páginas** dá para
   copiar uma para a outra.
 
+### Personalizar cada widget
+
+Na configuração de um widget, a seção **O que mostrar** tem:
+
+- **Nível de detalhe:** *Simples* (ícone, nome e estado, em letras maiores), *Padrão* (com
+  botões e barras) ou *Completo* (mais detalhes, como última mudança, temperatura de cor,
+  ventilação do ar e vento ou sensação térmica do tempo).
+- **Cada parte uma a uma:** ícone, nome, estado, botões, barra ou previsão e detalhes extras.
+  Nome e estado não somem os dois ao mesmo tempo.
+- **Trocar o ícone:** cerca de 60 ícones em grupos (luz, clima, cômodos, aparelhos, segurança e
+  área externa), ou o padrão, que muda com o estado.
+
+**Relógio:** nove estilos (incluindo *Neon* e *Hora e minuto em cores*), segundos, data em três
+formatos, saudação ("Bom dia"…), tempo ao lado da hora (ícone e temperatura de uma entidade
+`weather`) e alinhamento.
+
+**Cartão combinado:** vários itens num cartão só (relógio, data, saudação com nome, tempo,
+entidades e texto), um embaixo do outro ou lado a lado, cada um pequeno, médio ou grande, com ou
+sem ícones. Entidades no cartão respondem ao toque (ligar/desligar, executar ou abrir os controles).
+
 ## Gestos
 
 | Gesto | Ação |

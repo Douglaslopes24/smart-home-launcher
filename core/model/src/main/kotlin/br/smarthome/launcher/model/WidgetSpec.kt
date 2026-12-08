@@ -21,7 +21,15 @@ data class ClockSpec(
     val showSeconds: Boolean = false,
     val showDate: Boolean = false,
     val animated: Boolean = true,
-) : WidgetSpec
+    val dateStyle: DateStyle = DateStyle.LONG,
+    /** Tempo ao lado da hora (ícone da condição e temperatura); null = sem. */
+    val weatherEntityId: String? = null,
+    /** "Bom dia", "Boa tarde"… acima da hora. */
+    val greeting: Boolean = false,
+    val alignment: TextAlignment = TextAlignment.CENTER,
+) : WidgetSpec {
+    override val entityIds: List<String> get() = listOfNotNull(weatherEntityId)
+}
 
 enum class ClockStyle(val label: String, val analog: Boolean = false) {
     DIGITAL_THIN("Digital fino"),
@@ -29,8 +37,17 @@ enum class ClockStyle(val label: String, val analog: Boolean = false) {
     DIGITAL_MONO("Digital mono"),
     DIGITAL_STACKED("Digital empilhado"),
     DIGITAL_RING("Digital com anel"),
+    DIGITAL_GLOW("Neon"),
+    DIGITAL_SPLIT("Hora e minuto em cores"),
     ANALOG_CLASSIC("Analógico clássico", analog = true),
     ANALOG_MINIMAL("Analógico minimalista", analog = true),
+}
+
+/** Como a data é escrita. */
+enum class DateStyle(val label: String) {
+    LONG("Segunda-feira, 8 de dezembro"),
+    SHORT("Seg., 8 de dez."),
+    NUMERIC("08/12/2026"),
 }
 
 enum class HourFormat(val label: String) { SYSTEM("Do sistema"), H24("24 horas"), H12("12 horas") }
@@ -208,4 +225,123 @@ data class CameraSpec(
     val mode: CameraStream get() = if (!live) CameraStream.SNAPSHOT else stream
 
     fun withMode(mode: CameraStream) = copy(live = mode != CameraStream.SNAPSHOT, stream = mode)
+}
+
+// --------------------------------------------------------------------- cartão combinado
+
+/** Vários itens num cartão só: relógio, data, tempo, saudação, entidades e texto. */
+@Serializable
+@SerialName("stack")
+data class StackSpec(
+    val items: List<StackItem> = listOf(StackItem.Clock("relogio"), StackItem.Date("data")),
+    val arrangement: StackArrangement = StackArrangement.VERTICAL,
+    val alignment: TextAlignment = TextAlignment.START,
+    /** Ícone à esquerda de data, tempo e entidades. */
+    val showIcons: Boolean = true,
+) : WidgetSpec {
+    override val entityIds: List<String> get() = items.mapNotNull { it.entityId }
+
+    fun add(item: StackItem) = copy(items = items + item)
+
+    fun remove(id: String) = copy(items = items.filterNot { it.id == id })
+
+    fun replace(item: StackItem) = copy(items = items.map { if (it.id == item.id) item else it })
+
+    fun move(id: String, delta: Int): StackSpec {
+        val from = items.indexOfFirst { it.id == id }
+        if (from < 0) return this
+        val to = (from + delta).coerceIn(0, items.lastIndex)
+        if (to == from) return this
+        return copy(items = items.toMutableList().apply { add(to, removeAt(from)) })
+    }
+}
+
+enum class StackArrangement(val label: String) { VERTICAL("Um embaixo do outro"), HORIZONTAL("Lado a lado") }
+
+/** Espaço que o item ocupa no cartão, relativo aos outros. */
+enum class ItemSize(val label: String, val weight: Float) { SMALL("Pequeno", 1f), MEDIUM("Médio", 1.6f), LARGE("Grande", 3f) }
+
+@Serializable
+sealed interface StackItem {
+    val id: String
+    val size: ItemSize
+    val entityId: String? get() = null
+    val label: String
+
+    fun withSize(size: ItemSize): StackItem
+
+    @Serializable
+    @SerialName("clock")
+    data class Clock(
+        override val id: String,
+        override val size: ItemSize = ItemSize.LARGE,
+        val hourFormat: HourFormat = HourFormat.SYSTEM,
+        val showSeconds: Boolean = false,
+        val bold: Boolean = false,
+    ) : StackItem {
+        override val label get() = "Relógio"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
+
+    @Serializable
+    @SerialName("date")
+    data class Date(
+        override val id: String,
+        override val size: ItemSize = ItemSize.MEDIUM,
+        val style: DateStyle = DateStyle.LONG,
+    ) : StackItem {
+        override val label get() = "Data"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
+
+    @Serializable
+    @SerialName("greeting")
+    data class Greeting(
+        override val id: String,
+        override val size: ItemSize = ItemSize.SMALL,
+        /** "Bom dia, [name]". Vazio = só a saudação. */
+        val name: String = "",
+    ) : StackItem {
+        override val label get() = "Saudação"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
+
+    @Serializable
+    @SerialName("weather")
+    data class Weather(
+        override val id: String,
+        override val entityId: String,
+        override val size: ItemSize = ItemSize.MEDIUM,
+        val showCondition: Boolean = true,
+        val showHumidity: Boolean = false,
+    ) : StackItem {
+        override val label get() = "Tempo"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
+
+    @Serializable
+    @SerialName("entity")
+    data class Entity(
+        override val id: String,
+        override val entityId: String,
+        override val size: ItemSize = ItemSize.SMALL,
+        val title: String? = null,
+        /** Chave do catálogo de ícones; null = o da entidade. */
+        val icon: String? = null,
+        val showName: Boolean = true,
+    ) : StackItem {
+        override val label get() = "Entidade"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
+
+    @Serializable
+    @SerialName("text")
+    data class Text(
+        override val id: String,
+        override val size: ItemSize = ItemSize.SMALL,
+        val text: String = "Texto",
+    ) : StackItem {
+        override val label get() = "Texto"
+        override fun withSize(size: ItemSize) = copy(size = size)
+    }
 }

@@ -95,7 +95,46 @@ data class WidgetStyle(
     val textScale: Float = 1f,
     /** Opacidade do widget inteiro (conteúdo + fundo). */
     val opacity: Float = 1f,
-)
+    /** Ícone escolhido pelo usuário (chave do catálogo de ícones); null = o do tipo e estado. */
+    val icon: String? = null,
+    /** Quanto o widget mostra: simples, padrão ou completo. */
+    val detail: WidgetDetail = WidgetDetail.STANDARD,
+    /** Partes escolhidas uma a uma; null = as do [detail]. */
+    val parts: Set<WidgetPart>? = null,
+) {
+    /** O que aparece de fato. */
+    val visibleParts: Set<WidgetPart> get() = parts ?: detail.defaultParts
+
+    fun shows(part: WidgetPart): Boolean = part in visibleParts
+
+    /** Trocar o nível volta às partes padrão dele. */
+    fun withDetail(detail: WidgetDetail) = copy(detail = detail, parts = null)
+
+    fun togglePart(part: WidgetPart): WidgetStyle {
+        val current = visibleParts
+        return copy(parts = if (part in current) current - part else current + part)
+    }
+}
+
+/** Nível de informação de um widget. */
+enum class WidgetDetail(val label: String, val description: String, val defaultParts: Set<WidgetPart>) {
+    SIMPLE("Simples", "Só ícone, nome e estado, em letras maiores", setOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE)),
+    STANDARD(
+        "Padrão", "Com botões e barras",
+        setOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS, WidgetPart.BAR),
+    ),
+    FULL("Completo", "Tudo, mais detalhes como última mudança e atributos", WidgetPart.entries.toSet()),
+}
+
+/** Partes de um widget que o usuário pode mostrar ou esconder. */
+enum class WidgetPart(val label: String) {
+    ICON("Ícone"),
+    NAME("Nome"),
+    STATE("Estado"),
+    CONTROLS("Botões"),
+    BAR("Barra ou previsão"),
+    INFO("Detalhes extras"),
+}
 
 enum class FontChoice(val label: String) {
     SANS("Padrão"),

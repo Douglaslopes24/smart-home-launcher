@@ -12,12 +12,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import br.smarthome.launcher.designsystem.GlassSurface
+import br.smarthome.launcher.designsystem.IconCatalog
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.designsystem.toFontFamily
 import br.smarthome.launcher.model.FontChoice
+import br.smarthome.launcher.model.WidgetDetail
+import br.smarthome.launcher.model.WidgetPart
 import br.smarthome.launcher.model.WidgetStyle
 
 /** Estilo efetivo de um widget: o que ele definiu, com o resto herdado do tema. */
@@ -30,7 +34,13 @@ data class ResolvedWidgetStyle(
     val fontFamily: FontFamily,
     val fontExplicit: Boolean,
     val textScale: Float,
-)
+    /** Partes que o usuário quer ver (ícone, nome, estado, botões, barra, detalhes). */
+    val parts: Set<WidgetPart> = WidgetDetail.STANDARD.defaultParts,
+    /** Ícone escolhido pelo usuário no lugar do padrão do tipo. */
+    val iconOverride: ImageVector? = null,
+) {
+    fun shows(part: WidgetPart): Boolean = part in parts
+}
 
 val LocalWidgetStyle = staticCompositionLocalOf<ResolvedWidgetStyle> { error("Fora de um WidgetContainer") }
 
@@ -47,6 +57,8 @@ fun WidgetContainer(style: WidgetStyle, modifier: Modifier = Modifier, content: 
         fontFamily = font.toFontFamily(),
         fontExplicit = style.font != null,
         textScale = style.textScale,
+        parts = style.visibleParts,
+        iconOverride = IconCatalog.icon(style.icon),
     )
     val radius = (style.cornerRadiusDp ?: theme.cornerRadius.value).dp
     val padding = (style.paddingDp ?: if (style.showBackground) 16f else 4f).dp

@@ -51,6 +51,7 @@ import br.smarthome.launcher.designsystem.EntityIcons
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.model.EntityWidgetSpec
+import br.smarthome.launcher.model.WidgetPart
 import kotlinx.coroutines.flow.onStart
 
 // ------------------------------------------------------------------ toque no cartão inteiro
@@ -161,6 +162,9 @@ private fun EntityPlaceholder(spec: EntityWidgetSpec) {
 /**
  * Cartão padrão de dispositivo. Adapta-se ao formato do widget: largo vira linha
  * (ícone · textos · controle); alto/quadrado vira coluna (ícone e controle em cima, textos embaixo).
+ *
+ * Respeita o que o usuário escolheu mostrar (ícone, nome, estado, botões, barra e detalhes) e o
+ * ícone trocado por ele. [info] é a linha de detalhes extras (modo completo).
  */
 @Composable
 fun DeviceTile(
@@ -171,64 +175,117 @@ fun DeviceTile(
     modifier: Modifier = Modifier,
     iconTint: Color? = null,
     dimmed: Boolean = false,
+    info: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Que escolha do usuário mostra o rodapé: a barra (padrão) ou os botões (cortinas). */
+    footerPart: WidgetPart = WidgetPart.BAR,
 ) {
     val ws = LocalWidgetStyle.current
+    val shownIcon = if (ws.shows(WidgetPart.ICON)) ws.iconOverride ?: icon else null
+    val shownTrailing = trailing.takeIf { ws.shows(WidgetPart.CONTROLS) }
+    val shownFooter = footer.takeIf { ws.shows(footerPart) }
+    // Esmaecido (indisponível, sem conexão) sempre explica o motivo, mesmo com textos escondidos.
+    val texts = TileText(
+        name = name.takeIf { dimmed || ws.shows(WidgetPart.NAME) },
+        status = status.takeIf { dimmed || ws.shows(WidgetPart.STATE) },
+        info = info?.takeIf { ws.shows(WidgetPart.INFO) && it.isNotBlank() },
+    )
     BoxWithConstraints(modifier.fillMaxSize().alpha(if (dimmed) 0.55f else 1f)) {
         val wide = maxWidth >= maxHeight * 2.2f
         if (wide) {
-            val bubble = min(maxHeight * (if (footer != null) 0.5f else 0.78f), 64.dp)
+            val bubble = min(maxHeight * (if (shownFooter != null) 0.5f else 0.78f), 64.dp)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                 Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    IconBubble(icon, active, bubble, iconTint)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                        TileTexts(name, status, ws)
+                    if (shownIcon != null) {
+                        IconBubble(shownIcon, active, bubble, iconTint)
+                        Spacer(Modifier.width(12.dp))
                     }
-                    if (trailing != null) {
+                    Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                        TileTexts(texts, ws)
+                    }
+                    if (shownTrailing != null) {
                         Spacer(Modifier.width(8.dp))
-                        trailing()
+                        shownTrailing()
                     }
                 }
-                if (footer != null) {
+                if (shownFooter != null) {
                     Spacer(Modifier.height(6.dp))
-                    footer()
+                    shownFooter()
                 }
             }
         } else {
             val bubble = min(min(maxHeight * 0.34f, maxWidth * 0.34f), 56.dp)
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconBubble(icon, active, bubble, iconTint)
-                    Spacer(Modifier.weight(1f))
-                    trailing?.invoke()
+                if (shownIcon != null || shownTrailing != null) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (shownIcon != null) IconBubble(shownIcon, active, bubble, iconTint)
+                        Spacer(Modifier.weight(1f))
+                        shownTrailing?.invoke()
+                    }
+                    Spacer(Modifier.weight(0.15f))
                 }
-                Spacer(Modifier.weight(0.15f))
                 Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
-                    TileTexts(name, status, ws)
+                    TileTexts(texts, ws)
                 }
-                if (footer != null) {
+                if (shownFooter != null) {
                     Spacer(Modifier.height(6.dp))
-                    footer()
+                    shownFooter()
                 }
             }
         }
     }
 }
 
+private data class TileText(val name: String?, val status: String?, val info: String?)
+
 @Composable
-private fun ColumnScope.TileTexts(name: String, status: String, ws: ResolvedWidgetStyle) {
-    AutoSizeText(
-        name, Modifier.fillMaxWidth().weight(1f),
-        TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text,
-        maxFontSize = 24.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart,
-    )
-    AutoSizeText(
-        status, Modifier.fillMaxWidth().weight(0.85f),
-        TextStyle(fontFamily = ws.fontFamily), ws.muted,
-        maxFontSize = 19.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart,
-    )
+private fun ColumnScope.TileTexts(t: TileText, ws: ResolvedWidgetStyle) {
+    if (t.name != null) {
+        AutoSizeText(
+            t.name, Modifier.fillMaxWidth().weight(1f),
+            TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text,
+            maxFontSize = if (t.status == null) 32.sp else 24.sp, scale = ws.textScale,
+            contentAlignment = if (t.status == null && t.info == null) Alignment.CenterStart else Alignment.BottomStart,
+        )
+    }
+    if (t.status != null) {
+        AutoSizeText(
+            t.status, Modifier.fillMaxWidth().weight(0.85f),
+            TextStyle(fontFamily = ws.fontFamily, fontWeight = if (t.name == null) FontWeight.SemiBold else null),
+            if (t.name == null) ws.text else ws.muted,
+            maxFontSize = if (t.name == null) 32.sp else 19.sp, scale = ws.textScale,
+            contentAlignment = if (t.name == null) Alignment.CenterStart else Alignment.TopStart,
+        )
+    }
+    if (t.info != null) {
+        AutoSizeText(
+            t.info, Modifier.fillMaxWidth().weight(0.6f),
+            TextStyle(fontFamily = ws.fontFamily), ws.muted.copy(alpha = 0.8f),
+            maxFontSize = 14.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart,
+        )
+    }
+}
+
+/** "Alterado há 5 min" a partir do `last_changed` da entidade; atualiza a cada minuto. */
+@Composable
+fun changedAgo(entity: EntityState, prefix: String = "Alterado"): String? {
+    if (entity.lastChanged <= 0.0) return null
+    val now by rememberNow(TickPrecision.MINUTE)
+    val minutes = ((now.toEpochSecond() - entity.lastChanged) / 60).toLong()
+    return when {
+        minutes < 1 -> "$prefix agora"
+        minutes < 60 -> "$prefix há $minutes min"
+        minutes < 48 * 60 -> "$prefix há ${minutes / 60} h"
+        else -> "$prefix há ${minutes / (24 * 60)} dias"
+    }
+}
+
+/** Ícone a mostrar: o escolhido pelo usuário ou o padrão; null se o usuário escondeu o ícone. */
+@Composable
+fun shownIcon(default: ImageVector): ImageVector? {
+    val ws = LocalWidgetStyle.current
+    return if (ws.shows(WidgetPart.ICON)) ws.iconOverride ?: default else null
 }
 
 @Composable

@@ -263,6 +263,27 @@ Regras de dependência:
 - **WebRTC** (etapa 13): ver abaixo.
 - Imagens e vídeo só correm com a central na tela (`repeatOnLifecycle(STARTED)`).
 
+### Widgets personalizáveis e cartão combinado (etapa 14)
+
+- **Um ponto só para todos os widgets**: `WidgetStyle` ganhou `detail` (simples/padrão/completo),
+  `parts` (escolha avulsa; null = as do nível) e `icon` (chave do `IconCatalog`). O
+  `WidgetContainer` resolve isso uma vez em `ResolvedWidgetStyle`, e o `DeviceTile`, usado pela
+  maioria dos widgets de dispositivo, aplica: esconde ícone, nome, estado, botões (`trailing`) ou
+  rodapé, troca o ícone e mostra a linha de detalhes (`info`). Sensor, clima, mídia e tempo têm
+  layout próprio e leem as mesmas escolhas. Esmaecido (indisponível, sem conexão) sempre mostra o
+  motivo.
+- **Padrão = visual de antes**: layouts antigos abrem iguais (campos novos com valor padrão; as
+  opções antigas `showIcon` do sensor e `showBrightness` da luz continuam valendo e são ligadas
+  junto pelo editor).
+- `WidgetCatalog.parts(kind)` diz que partes cada tipo oferece (o editor só mostra essas);
+  `IconCatalog` grava chaves estáveis (uma chave desconhecida volta ao ícone padrão).
+- **Relógio**: `ClockFrame` junta saudação, data (`DateStyle`) e tempo (`WeatherChip`) em volta de
+  qualquer estilo, analógico ou digital, com o alinhamento escolhido.
+- **Cartão combinado** (`StackSpec`, tipo `stack`): lista ordenada de `StackItem` (relógio, data,
+  saudação, tempo, entidade, texto), cada um com peso conforme o tamanho e teto de fonte por
+  tamanho (a hierarquia não depende do comprimento do texto). Entidades respondem ao toque
+  conforme o domínio.
+
 ### Câmeras em tempo real (etapa 13)
 
 - **Sem biblioteca nova**: o vídeo WebRTC é tocado pelo WebView do sistema (Chromium, com

@@ -67,6 +67,7 @@ import br.smarthome.launcher.ha.ClimateCommands
 import br.smarthome.launcher.ha.ClimateInfo
 import br.smarthome.launcher.ha.CoverFeature
 import br.smarthome.launcher.ha.EntityState
+import br.smarthome.launcher.ha.int
 import br.smarthome.launcher.ha.LightCapabilities
 import br.smarthome.launcher.ha.MediaFeature
 import br.smarthome.launcher.ha.MediaInfo
@@ -84,6 +85,7 @@ import br.smarthome.launcher.model.LightSpec
 import br.smarthome.launcher.model.MediaSpec
 import br.smarthome.launcher.model.SensorSpec
 import br.smarthome.launcher.model.ToggleSpec
+import br.smarthome.launcher.model.WidgetPart
 import kotlinx.coroutines.delay
 
 // ------------------------------------------------------------------ sensor
@@ -91,10 +93,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun SensorWidget(spec: SensorSpec) = EntityGate(spec) { entity ->
     val ws = LocalWidgetStyle.current
-    val name = spec.title ?: entity.friendlyName
-    val value = if (entity.isUnavailable) "Indisponível" else EntityFormatting.sensor(entity, spec.decimals)
+    val name = (spec.title ?: entity.friendlyName).takeIf { ws.shows(WidgetPart.NAME) }
+    val value = (if (entity.isUnavailable) "Indisponível" else EntityFormatting.sensor(entity, spec.decimals)).takeIf { ws.shows(WidgetPart.STATE) || entity.isUnavailable }
     val active = entity.domain == "binary_sensor" && entity.isOn
-    val icon = EntityIcons.forEntity(entity.domain, entity.deviceClass)
+    val icon = shownIcon(EntityIcons.forEntity(entity.domain, entity.deviceClass))?.takeIf { spec.showIcon }
+    val info = changedAgo(entity)?.takeIf { ws.shows(WidgetPart.INFO) }
     WidgetTap(onTap = null)
     // Indisponível: esmaecido e sem o destaque de um valor real.
     val unavailable = entity.isUnavailable
@@ -103,27 +106,32 @@ fun SensorWidget(spec: SensorSpec) = EntityGate(spec) { entity ->
         val wide = maxWidth >= maxHeight * 2.2f
         val nameStyle = TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.Medium)
         val valueStyle = TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold)
+        val infoStyle = TextStyle(fontFamily = ws.fontFamily)
         if (wide) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                if (spec.showIcon) {
+                if (icon != null) {
                     IconBubble(icon, active, min(boxHeight * 0.78f, 64.dp))
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    AutoSizeText(name, Modifier.fillMaxWidth().weight(0.4f), nameStyle, ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
-                    AutoSizeText(value, Modifier.fillMaxWidth().weight(0.6f), valueStyle, ws.text, maxFontSize = if (unavailable) 24.sp else 56.sp, scale = ws.textScale, contentAlignment = Alignment.CenterStart)
+                    if (name != null) AutoSizeText(name, Modifier.fillMaxWidth().weight(0.4f), nameStyle, ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
+                    if (value != null) AutoSizeText(value, Modifier.fillMaxWidth().weight(0.6f), valueStyle, ws.text, maxFontSize = if (unavailable) 24.sp else 56.sp, scale = ws.textScale, contentAlignment = Alignment.CenterStart)
+                    if (info != null) AutoSizeText(info, Modifier.fillMaxWidth().weight(0.25f), infoStyle, ws.muted, maxFontSize = 13.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().weight(0.32f), verticalAlignment = Alignment.CenterVertically) {
-                    if (spec.showIcon) {
-                        IconBubble(icon, active, min(boxHeight * 0.28f, 48.dp))
-                        Spacer(Modifier.width(10.dp))
+                if (icon != null || name != null) {
+                    Row(Modifier.fillMaxWidth().weight(0.32f), verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) {
+                            IconBubble(icon, active, min(boxHeight * 0.28f, 48.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        if (name != null) AutoSizeText(name, Modifier.weight(1f).fillMaxHeight(), nameStyle, ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.CenterStart)
                     }
-                    AutoSizeText(name, Modifier.weight(1f).fillMaxHeight(), nameStyle, ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.CenterStart)
                 }
-                AutoSizeText(value, Modifier.fillMaxWidth().weight(0.68f), valueStyle, ws.text, maxFontSize = if (unavailable) 24.sp else 72.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
+                if (value != null) AutoSizeText(value, Modifier.fillMaxWidth().weight(0.68f), valueStyle, ws.text, maxFontSize = if (unavailable) 24.sp else 72.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
+                if (info != null) AutoSizeText(info, Modifier.fillMaxWidth().weight(0.16f), infoStyle, ws.muted, maxFontSize = 13.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
             }
         }
     }
@@ -150,6 +158,10 @@ fun LightWidget(spec: LightSpec) = EntityGate(spec) { entity ->
         status = if (entity.isOn) "Ligada" + (percent?.let { " · $it%" } ?: "") else "Desligada",
         active = entity.isOn,
         iconTint = tint,
+        info = listOfNotNull(
+            if (entity.isOn) entity.attributes.int("color_temp_kelvin")?.let { "$it K" } else null,
+            changedAgo(entity, if (entity.isOn) "Ligada" else "Desligada"),
+        ).joinToString(" · "),
         trailing = if (hasControls) ({ MiniButton(Icons.Filled.Tune, "Ajustar $name", { env.openControls(entity.entityId) }) }) else null,
         footer = if (spec.showBrightness && percent != null) ({ ProgressLine(percent / 100f, tint ?: LocalWidgetStyle.current.accent) }) else null,
     )
@@ -176,6 +188,7 @@ fun ToggleWidget(spec: ToggleSpec) = EntityGate(spec) { entity ->
         name = name,
         status = EntityFormatting.state(entity),
         active = entity.isOn,
+        info = changedAgo(entity),
         trailing = { SwitchIndicator(entity.isOn) },
     )
 }
@@ -229,6 +242,7 @@ fun ActionWidget(spec: ActionSpec) = EntityGate(spec) { entity ->
             else -> "Toque para executar"
         },
         active = fired || running,
+        info = changedAgo(entity, "Última vez"),
     )
 }
 
@@ -262,8 +276,10 @@ fun CoverWidget(spec: CoverSpec) = EntityGate(spec) { entity ->
             name = name,
             status = EntityFormatting.state(entity) + (position?.let { " · $it%" } ?: ""),
             active = open,
+            info = changedAgo(entity),
             trailing = if (wide) buttons else null,
             footer = if (!wide && boxHeight > 120.dp) ({ buttons() }) else null,
+            footerPart = WidgetPart.CONTROLS,
         )
     }
 }
@@ -311,13 +327,28 @@ fun ClimateWidget(spec: ClimateSpec) = EntityGate(spec) { entity ->
         val boxHeight = maxHeight
         val controlSize = min(min(boxHeight * 0.34f, 44.dp), maxWidth * 0.16f)
         val showTarget = !off && info.supportsTarget && !info.supportsRange && target != null
+        val icon = shownIcon(Icons.Filled.Thermostat)
+        val showName = ws.shows(WidgetPart.NAME)
+        val showStatus = ws.shows(WidgetPart.STATE) && status.isNotEmpty()
+        val extra = if (ws.shows(WidgetPart.INFO)) {
+            listOfNotNull(
+                entity.attributes.string("fan_mode")?.let { "Ventilação $it" },
+                entity.attributes.string("preset_mode")?.takeIf { it != "none" }?.let { "Modo $it" },
+                entity.attributes.string("swing_mode")?.takeIf { it != "off" }?.let { "Oscilar $it" },
+            ).joinToString(" · ").ifEmpty { null }
+        } else null
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().weight(0.42f), verticalAlignment = Alignment.CenterVertically) {
-                IconBubble(Icons.Filled.Thermostat, !off, min(boxHeight * 0.36f, 48.dp), tint)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    AutoSizeText(name, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 22.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
-                    AutoSizeText(status, Modifier.fillMaxWidth().weight(0.85f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 17.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
+            if (icon != null || showName || showStatus || extra != null) {
+                Row(Modifier.fillMaxWidth().weight(0.42f), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        IconBubble(icon, !off, min(boxHeight * 0.36f, 48.dp), tint)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (showName) AutoSizeText(name, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 22.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
+                        if (showStatus) AutoSizeText(status, Modifier.fillMaxWidth().weight(0.85f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 17.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
+                        if (extra != null) AutoSizeText(extra, Modifier.fillMaxWidth().weight(0.6f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 13.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().weight(0.58f), verticalAlignment = Alignment.CenterVertically) {
@@ -328,6 +359,7 @@ fun ClimateWidget(spec: ClimateSpec) = EntityGate(spec) { entity ->
                     maxFontSize = 64.sp, scale = ws.textScale, contentAlignment = Alignment.CenterStart,
                 )
                 when {
+                    !ws.shows(WidgetPart.CONTROLS) -> Unit
                     showTarget -> {
                         MiniButton(Icons.Filled.Remove, "Diminuir temperatura", { adjust(-info.step) }, controlSize)
                         AutoSizeText(
@@ -393,18 +425,23 @@ fun MediaWidget(spec: MediaSpec) = EntityGate(spec) { entity ->
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             val artSize = min(boxHeight * 0.6f, 56.dp)
             val art = artwork
-            if (art != null) {
-                Image(art, "Capa", contentScale = ContentScale.Crop, modifier = Modifier.size(artSize).clip(RoundedCornerShape(12.dp)))
-            } else {
-                IconBubble(icon, info.playing, artSize)
+            val bubbleIcon = shownIcon(icon)
+            if (bubbleIcon != null) {
+                if (art != null && ws.iconOverride == null) {
+                    Image(art, "Capa", contentScale = ContentScale.Crop, modifier = Modifier.size(artSize).clip(RoundedCornerShape(12.dp)))
+                } else {
+                    IconBubble(bubbleIcon, info.playing, artSize)
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                AutoSizeText(headline, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 24.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
-                AutoSizeText(detail, Modifier.fillMaxWidth().weight(0.8f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
+                if (ws.shows(WidgetPart.STATE)) AutoSizeText(headline, Modifier.fillMaxWidth().weight(1f), TextStyle(fontFamily = ws.fontFamily, fontWeight = FontWeight.SemiBold), ws.text, maxFontSize = 24.sp, scale = ws.textScale, contentAlignment = Alignment.BottomStart)
+                if (ws.shows(WidgetPart.NAME)) AutoSizeText(detail, Modifier.fillMaxWidth().weight(0.8f), TextStyle(fontFamily = ws.fontFamily), ws.muted, maxFontSize = 18.sp, scale = ws.textScale, contentAlignment = Alignment.TopStart)
             }
-            Spacer(Modifier.width(8.dp))
-            controls()
+            if (ws.shows(WidgetPart.CONTROLS)) {
+                Spacer(Modifier.width(8.dp))
+                controls()
+            }
         }
     }
 }
@@ -431,6 +468,7 @@ fun AlarmWidget(spec: AlarmSpec) = EntityGate(spec) { entity ->
         status = EntityFormatting.state(entity),
         active = true,
         iconTint = tint,
+        info = changedAgo(entity),
     )
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.RestartAlt
@@ -83,10 +84,10 @@ import br.smarthome.launcher.model.EntityWidgetSpec
 import br.smarthome.launcher.model.FontChoice
 import br.smarthome.launcher.model.ForecastMode
 import br.smarthome.launcher.model.HourFormat
-import br.smarthome.launcher.model.LightSpec
 import br.smarthome.launcher.model.Page
 import br.smarthome.launcher.model.ScreenOrientation
 import br.smarthome.launcher.model.SensorSpec
+import br.smarthome.launcher.model.StackSpec
 import br.smarthome.launcher.model.TextAlignment
 import br.smarthome.launcher.model.TextSpec
 import br.smarthome.launcher.model.WeatherSpec
@@ -99,6 +100,7 @@ private val TEXT_COLORS = listOf(0xFFFFFFFF, 0xFFE5E7EB, 0xFF9CA3AF, 0xFF111827)
 
 fun WidgetKind.icon(): ImageVector = when (this) {
     WidgetKind.CLOCK -> Icons.Filled.Schedule
+    WidgetKind.STACK -> Icons.Filled.Dashboard
     WidgetKind.DATE -> Icons.Filled.CalendarToday
     WidgetKind.CONNECTIVITY -> Icons.Filled.Wifi
     WidgetKind.TEXT -> Icons.Filled.TextFields
@@ -113,14 +115,24 @@ fun WidgetKind.icon(): ImageVector = when (this) {
 
 @Composable
 internal fun WidgetConfigContent(widget: Widget, actions: EditorActions) {
+    var pickingIcon by rememberSaveable(widget.id) { mutableStateOf(false) }
+    if (pickingIcon) {
+        WidgetIconPicker(widget, actions, onDone = { pickingIcon = false })
+        return
+    }
     PanelSection("Conteúdo")
     when (val spec = widget.spec) {
-        is ClockSpec -> ClockOptions(spec, actions)
+        is ClockSpec -> {
+            ClockOptions(spec, actions)
+            ClockExtraOptions(widget.id, spec, actions)
+        }
+        is StackSpec -> StackOptions(widget.id, spec, actions)
         is DateSpec -> DateOptions(spec, actions)
         is ConnectivitySpec -> ConnectivityOptions(spec, actions)
         is TextSpec -> TextOptions(widget.id, spec, actions)
         is EntityWidgetSpec -> EntityOptions(widget.id, spec, actions)
     }
+    DisplayOptions(widget, actions, onPickIcon = { pickingIcon = true })
     PanelSection("Aparência")
     StyleOptions(widget, actions)
     PillButton(
@@ -208,7 +220,6 @@ private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: Edi
     )
     when (spec) {
         is SensorSpec -> {
-            SwitchRow("Ícone", spec.showIcon, { actions.updateSpec(spec.copy(showIcon = it), "icon") })
             ChoiceRow(
                 "Casas decimais", listOf<Int?>(null, 0, 1, 2, 3), spec.decimals, { it?.toString() ?: "Automático" },
                 { actions.updateSpec(spec.copy(decimals = it), "decimals") },
@@ -237,10 +248,6 @@ private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: Edi
             ChoiceRow("Enquadramento", CameraFit.entries, spec.fit, { it.label }, { actions.updateSpec(spec.copy(fit = it), "fit") })
             SwitchRow("Mostrar o nome", spec.showName, { actions.updateSpec(spec.copy(showName = it), "showName") })
         }
-        is LightSpec -> SwitchRow(
-            "Barra de brilho", spec.showBrightness, { actions.updateSpec(spec.copy(showBrightness = it), "brightness") },
-            subtitle = "Brilho atual no rodapé do cartão. Para ajustar brilho e cor, segure o widget",
-        )
         else -> Unit
     }
 }

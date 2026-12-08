@@ -5,7 +5,8 @@ package br.smarthome.launcher.model
  * [domains] não vazio = widget do Home Assistant, criado a partir de uma entidade desses domínios.
  */
 enum class WidgetKind(val label: String, val description: String, val domains: Set<String> = emptySet()) {
-    CLOCK("Relógio", "Digital ou analógico, 12/24 h, segundos e data"),
+    CLOCK("Relógio", "Digital ou analógico, com data, tempo e saudação"),
+    STACK("Cartão combinado", "Relógio, data, tempo, saudação, sensores e texto num cartão só"),
     DATE("Data", "Dia da semana, dia e mês"),
     CONNECTIVITY("Conexão", "Rede do aparelho e conexão com o Home Assistant"),
     TEXT("Texto", "Rótulo livre para organizar a tela"),
@@ -28,6 +29,7 @@ object WidgetCatalog {
 
     fun kindOf(spec: WidgetSpec): WidgetKind = when (spec) {
         is ClockSpec -> WidgetKind.CLOCK
+        is StackSpec -> WidgetKind.STACK
         is DateSpec -> WidgetKind.DATE
         is ConnectivitySpec -> WidgetKind.CONNECTIVITY
         is TextSpec -> WidgetKind.TEXT
@@ -49,6 +51,7 @@ object WidgetCatalog {
     /** [entityId] é obrigatório para os tipos do Home Assistant. */
     fun defaultSpec(kind: WidgetKind, entityId: String = ""): WidgetSpec = when (kind) {
         WidgetKind.CLOCK -> ClockSpec()
+        WidgetKind.STACK -> StackSpec()
         WidgetKind.DATE -> DateSpec()
         WidgetKind.CONNECTIVITY -> ConnectivitySpec()
         WidgetKind.TEXT -> TextSpec()
@@ -77,6 +80,7 @@ object WidgetCatalog {
         val portrait = orientation == ScreenOrientation.PORTRAIT
         return when (kind) {
             WidgetKind.CLOCK -> if (portrait) 0.80f to 0.18f else 0.45f to 0.36f
+            WidgetKind.STACK -> if (portrait) 0.88f to 0.24f else 0.42f to 0.42f
             WidgetKind.DATE -> if (portrait) 0.80f to 0.07f else 0.45f to 0.12f
             WidgetKind.CONNECTIVITY -> if (portrait) 0.88f to 0.12f else 0.38f to 0.22f
             WidgetKind.TEXT -> if (portrait) 0.60f to 0.06f else 0.32f to 0.10f
@@ -115,6 +119,24 @@ object WidgetCatalog {
             style = defaultStyle(kind),
         )
     }
+
+    /**
+     * Partes que fazem sentido em cada tipo (as opções "Mostrar" do editor). Relógio, data,
+     * texto, conexão, câmera e cartão combinado têm opções próprias.
+     */
+    fun parts(kind: WidgetKind): List<WidgetPart> = when (kind) {
+        WidgetKind.SENSOR, WidgetKind.ACTION, WidgetKind.ALARM ->
+            listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.INFO)
+        WidgetKind.LIGHT -> WidgetPart.entries
+        WidgetKind.TOGGLE, WidgetKind.COVER -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS, WidgetPart.INFO)
+        WidgetKind.CLIMATE -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS, WidgetPart.INFO)
+        WidgetKind.MEDIA -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS)
+        WidgetKind.WEATHER -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.BAR, WidgetPart.INFO)
+        WidgetKind.CLOCK, WidgetKind.STACK, WidgetKind.DATE, WidgetKind.CONNECTIVITY, WidgetKind.TEXT, WidgetKind.CAMERA -> emptyList()
+    }
+
+    /** O ícone pode ser trocado (tipos com ícone de entidade). */
+    fun iconCustomizable(kind: WidgetKind): Boolean = WidgetPart.ICON in parts(kind)
 
     private fun Float.near(other: Float) = kotlin.math.abs(this - other) < 0.005f
 }

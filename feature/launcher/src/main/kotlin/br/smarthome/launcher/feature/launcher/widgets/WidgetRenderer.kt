@@ -28,6 +28,7 @@ import br.smarthome.launcher.model.MediaSpec
 import br.smarthome.launcher.model.Page
 import br.smarthome.launcher.model.ScreenOrientation
 import br.smarthome.launcher.model.SensorSpec
+import br.smarthome.launcher.model.StackSpec
 import br.smarthome.launcher.model.TextSpec
 import br.smarthome.launcher.model.ToggleSpec
 import br.smarthome.launcher.model.WeatherSpec
@@ -40,6 +41,7 @@ import br.smarthome.launcher.model.WidgetStyle
 fun WidgetBody(spec: WidgetSpec) {
     when (spec) {
         is ClockSpec -> ClockWidget(spec)
+        is StackSpec -> StackWidget(spec)
         is DateSpec -> DateWidget(spec)
         is ConnectivitySpec -> ConnectivityWidget(spec)
         is TextSpec -> TextWidget(spec)
