@@ -76,4 +76,19 @@ class WidgetCustomizationTest {
         assertFalse(WidgetCatalog.iconCustomizable(WidgetKind.CAMERA))
         assertEquals(WidgetKind.STACK, WidgetCatalog.kindOf(StackSpec()))
     }
+
+    @Test
+    fun `apps escolhidos sem repetir, com ordem e grade automática`() {
+        val tv = AppShortcut("a", "com.tv", "com.tv.Main", "TV")
+        var spec = AppsSpec().add(tv).add(AppShortcut("b", "com.mapa", "com.mapa.Main", "Mapa")).add(tv.copy(id = "c"))
+        assertEquals(listOf("a", "b"), spec.apps.map { it.id })
+        spec = spec.move("b", -1)
+        assertEquals(listOf("b", "a"), spec.apps.map { it.id })
+        assertEquals(listOf("a"), spec.remove("b").apps.map { it.id })
+        // Faixa larga: tudo numa linha; quadrado com 4: 2 × 2.
+        assertEquals(4, AppGrid.columns(4, 800f, 200f))
+        assertEquals(2, AppGrid.columns(4, 400f, 400f))
+        assertEquals(3, AppGrid.columns(4, 400f, 400f, requested = 3))
+        assertFalse("gaveta desligada por padrão", LauncherBehavior().appDrawerEnabled)
+    }
 }

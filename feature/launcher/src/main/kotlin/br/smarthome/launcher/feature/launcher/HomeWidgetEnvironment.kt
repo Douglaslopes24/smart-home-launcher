@@ -1,6 +1,8 @@
 package br.smarthome.launcher.feature.launcher
 
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.CameraWebRtc
 import br.smarthome.launcher.data.NetworkStatus
@@ -18,6 +20,7 @@ internal class HomeWidgetEnvironment(
     private val openHaSettings: () -> Unit,
     private val showControls: (String) -> Unit,
     private val showCamera: (String) -> Unit,
+    private val openApp: (AppEntry) -> Unit,
 ) : WidgetEnvironment {
     override val network: StateFlow<NetworkStatus> get() = viewModel.network
     override val haState: StateFlow<HaConnectionState> get() = viewModel.haState
@@ -35,4 +38,7 @@ internal class HomeWidgetEnvironment(
     override suspend fun cameraSnapshot(entityId: String): ImageBitmap? = viewModel.cameraSnapshot(entityId)
     override fun openCamera(entityId: String) = showCamera(entityId)
     override suspend fun haImage(pathOrUrl: String): ImageBitmap? = viewModel.loadHaImage(pathOrUrl)
+    override val installedApps: StateFlow<List<AppEntry>> get() = viewModel.apps
+    override fun appIcon(app: AppEntry, sizePx: Int): Bitmap? = viewModel.loadIcon(app, sizePx)
+    override fun launchApp(app: AppEntry) = openApp(app)
 }

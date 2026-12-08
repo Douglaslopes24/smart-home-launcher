@@ -14,9 +14,13 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
 ## O que já funciona
 
 - **Launcher de verdade:** pode ser definido como tela inicial padrão; abre no boot e no botão
-  Início; gaveta de apps com busca, perfil de trabalho, informações e desinstalação.
-- **Relógio** em 7 estilos (digitais e analógicos), 12/24 h, segundos, data e animações, que se
-  ajusta sozinho ao tamanho do widget.
+  Início. Em vez da gaveta com todos os apps do celular, você escolhe os apps que aparecem
+  (widget **Apps** e atalhos da seta); a gaveta completa, com busca, perfil de trabalho e
+  desinstalação, pode ser religada em Configurações → Launcher.
+- **Relógio** em 9 estilos (digitais, neon e analógicos), 12/24 h, segundos, data em três
+  formatos, saudação e tempo ao lado da hora, que se ajusta sozinho ao tamanho do widget.
+- **Widgets do seu jeito:** simples, padrão ou completo; escolha o que cada um mostra e troque o
+  ícone. **Cartão combinado** junta relógio, data, tempo, saudação, sensores e texto.
 - **Home Assistant com integração própria** (WebSocket): estados em tempo real, reconexão
   automática, endereço local/remoto conforme a rede, token cifrado no Keystore, teste de conexão
   e descoberta de entidades por tipo e área.
@@ -173,6 +177,14 @@ Toque longo na tela → **Editar tela inicial**.
 - Tudo é salvo sozinho. Retrato e paisagem têm disposições próprias; em **Páginas** dá para
   copiar uma para a outra.
 
+### Apps escolhidos (sem gaveta)
+
+A central não mostra a gaveta com todos os apps do aparelho: adicione o widget **Apps** e escolha
+quais aparecem e em que ordem. Os ícones se ajustam ao tamanho do widget, com ou sem nome e
+colunas automáticas ou fixas. App desinstalado aparece apagado, com o nome salvo. No modo
+bloqueado, abrir um app pede o PIN (se marcado em Segurança). Para voltar a ter a gaveta
+completa: **Configurações → Launcher → Gaveta com todos os apps**.
+
 ### Personalizar cada widget
 
 Na configuração de um widget, a seção **O que mostrar** tem:
@@ -197,7 +209,7 @@ sem ícones. Entidades no cartão respondem ao toque (ligar/desligar, executar o
 
 | Gesto | Ação |
 |---|---|
-| Deslizar para cima | Gaveta de apps |
+| Deslizar para cima | Gaveta de apps (só com ela ligada em Configurações → Launcher) |
 | Deslizar para baixo | Painel rápido |
 | Tocar / segurar a seta lateral | Ações escolhidas (padrão: atalhos / painel rápido) |
 | Arrastar a seta para dentro | Painel de atalhos |

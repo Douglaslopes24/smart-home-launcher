@@ -3,6 +3,8 @@ package br.smarthome.launcher.feature.launcher.widgets
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Bitmap
+import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.CameraWebRtc
 import br.smarthome.launcher.data.NetworkStatus
@@ -10,6 +12,7 @@ import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
 import br.smarthome.launcher.ha.HaConnectionState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
@@ -58,6 +61,17 @@ interface WidgetEnvironment {
 
     /** Imagem do Home Assistant (capa de mídia, fotos /local…); null se não der para baixar. */
     suspend fun haImage(pathOrUrl: String): ImageBitmap?
+
+    /** Apps instalados (para o widget Apps e o seletor do editor). */
+    val installedApps: StateFlow<List<AppEntry>> get() = NoApps
+
+    /** Ícone de um app; null onde não há apps de verdade (prévias). */
+    fun appIcon(app: AppEntry, sizePx: Int): Bitmap? = null
+
+    /** Abre um app (pedindo o PIN no modo bloqueado, se configurado). */
+    fun launchApp(app: AppEntry) = Unit
 }
+
+private val NoApps: StateFlow<List<AppEntry>> = MutableStateFlow(emptyList())
 
 val LocalWidgetEnvironment = staticCompositionLocalOf<WidgetEnvironment> { error("WidgetEnvironment ausente") }

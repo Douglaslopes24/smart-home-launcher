@@ -137,6 +137,8 @@ fun SidePanel(
     startEditing: Boolean = false,
     /** Chamado antes de entrar em "Personalizar" (pode pedir o PIN); executa o bloco se liberado. */
     onCustomize: (proceed: () -> Unit) -> Unit = { it() },
+    /** Gaveta com todos os apps ligada (senão "Abrir apps" não aparece nas ações da seta). */
+    appDrawerEnabled: Boolean = false,
 ) {
     val c = LauncherTheme.colors
     var mode by rememberSaveable { mutableStateOf(if (startEditing) SideMode.EDIT else SideMode.VIEW) }
@@ -176,7 +178,7 @@ fun SidePanel(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
                     when (mode) {
                         SideMode.VIEW -> ShortcutGrid(settings.shortcuts, apps, loadIcon, onLaunchApp, onAdd = { onCustomize { mode = SideMode.EDIT } })
-                        SideMode.EDIT -> EditContent(settings, apps, loadIcon, onUpdate, onPick = { mode = it })
+                        SideMode.EDIT -> EditContent(settings, apps, loadIcon, onUpdate, onPick = { mode = it }, appDrawerEnabled = appDrawerEnabled)
                         SideMode.PICK_ENTITY -> EntityPicker(
                             "Atalho: escolha a entidade", SHORTCUT_DOMAINS, current = null,
                             onPick = { id ->
@@ -338,7 +340,9 @@ private fun EditContent(
     loadIcon: (AppEntry, Int) -> Bitmap?,
     onUpdate: ((SideHandleSettings) -> SideHandleSettings) -> Unit,
     onPick: (SideMode) -> Unit,
+    appDrawerEnabled: Boolean,
 ) {
+    val actions = HandleAction.entries.filter { it != HandleAction.APPS || appDrawerEnabled }
     PanelSection("Atalhos")
     settings.shortcuts.forEachIndexed { index, s ->
         if (index > 0) RowDivider()
@@ -365,9 +369,9 @@ private fun EditContent(
         modifier = Modifier.padding(horizontal = 20.dp),
     )
     ChoiceRow("Animação do painel", PanelAnimation.entries, settings.animation, { it.label }, { v -> onUpdate { it.copy(animation = v) } })
-    ChoiceRow("Ao tocar na seta", HandleAction.entries, settings.tapAction, { it.label }, { v -> onUpdate { it.copy(tapAction = v) } })
+    ChoiceRow("Ao tocar na seta", actions, settings.tapAction, { it.label }, { v -> onUpdate { it.copy(tapAction = v) } })
     ChoiceRow(
-        "Ao segurar a seta", HandleAction.entries, settings.longPressAction, { it.label }, { v -> onUpdate { it.copy(longPressAction = v) } },
+        "Ao segurar a seta", actions, settings.longPressAction, { it.label }, { v -> onUpdate { it.copy(longPressAction = v) } },
         subtitle = "Arrastar a seta para dentro sempre abre os atalhos",
     )
 }

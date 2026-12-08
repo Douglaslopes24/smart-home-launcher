@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint
 import androidx.compose.ui.graphics.ImageBitmap
+import br.smarthome.launcher.data.AppEntry
 import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.data.Transport
@@ -37,7 +42,25 @@ open class TestEnvironment(
     haState: HaConnectionState = HaConnectionState.Connected("http://192.168.0.10:8123", "2026.12.0"),
     private val entityMap: Map<String, EntityState> = emptyMap(),
     private val forecasts: Map<String, List<Forecast>> = emptyMap(),
+    apps: List<AppEntry> = emptyList(),
 ) : WidgetEnvironment {
+    override val installedApps: StateFlow<List<AppEntry>> = MutableStateFlow(apps)
+
+    /** Ícone de teste: círculo colorido com a inicial do app. */
+    override fun appIcon(app: AppEntry, sizePx: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val hue = (app.label.hashCode() and 0x7fffffff) % 360
+        paint.color = AndroidColor.HSVToColor(floatArrayOf(hue.toFloat(), 0.55f, 0.85f))
+        canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, paint)
+        paint.color = AndroidColor.WHITE
+        paint.textSize = sizePx * 0.45f
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(app.label.take(1), sizePx / 2f, sizePx * 0.64f, paint)
+        return bitmap
+    }
+
     override val network: StateFlow<NetworkStatus> = MutableStateFlow(network)
     override val haState: StateFlow<HaConnectionState> = MutableStateFlow(haState)
     override fun entity(entityId: String): Flow<EntityState?> = flowOf(entityMap[entityId])
@@ -66,3 +89,7 @@ fun ScreenshotFrame(
         }
     }
 }
+
+/** App de teste (nunca aparece no aplicativo). */
+fun testApp(label: String, pkg: String) =
+    AppEntry(label, android.content.ComponentName(pkg, "$pkg.Main"), android.os.Process.myUserHandle(), isWorkProfile = false)

@@ -114,9 +114,20 @@ fun LauncherSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             SwitchRow("Indicador de páginas", behavior.showPageIndicator, { v -> viewModel.updateLauncher { it.copy(showPageIndicator = v) } })
             RowDivider()
             SwitchRow(
-                "Puxador da gaveta de apps", behavior.showAppDrawerHandle, { v -> viewModel.updateLauncher { it.copy(showAppDrawerHandle = v) } },
-                subtitle = "Deslizar para cima continua abrindo a gaveta mesmo sem ele.",
+                "Gaveta com todos os apps", behavior.appDrawerEnabled, { v -> viewModel.updateLauncher { it.copy(appDrawerEnabled = v) } },
+                subtitle = if (behavior.appDrawerEnabled) {
+                    "Deslizar para cima abre a lista de todos os apps do aparelho."
+                } else {
+                    "Desligada: a central mostra só os apps que você escolher (widget Apps na tela e atalhos da seta)."
+                },
             )
+            if (behavior.appDrawerEnabled) {
+                RowDivider()
+                SwitchRow(
+                    "Puxador da gaveta de apps", behavior.showAppDrawerHandle, { v -> viewModel.updateLauncher { it.copy(showAppDrawerHandle = v) } },
+                    subtitle = "Deslizar para cima continua abrindo a gaveta mesmo sem ele.",
+                )
+            }
         }
         SettingsGroup("Painéis") {
             SwitchRow(

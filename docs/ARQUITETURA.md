@@ -284,6 +284,17 @@ Regras de dependência:
   tamanho (a hierarquia não depende do comprimento do texto). Entidades respondem ao toque
   conforme o domínio.
 
+### Apps escolhidos no lugar da gaveta (etapa 15)
+
+- `LauncherBehavior.appDrawerEnabled` (padrão desligado) controla todas as entradas da gaveta:
+  deslizar para cima, puxador, "Todos os apps" no menu e a ação "Abrir apps" da seta (que, sem a
+  gaveta, abre os atalhos e some das opções).
+- Widget **Apps** (`AppsSpec`, tipo `apps`): lista ordenada de `AppShortcut` (o mesmo atalho do
+  painel lateral, achado de novo pelo pacote/classe/perfil a cada abertura). `AppGrid.columns`
+  escolhe a grade que dá a maior célula para a quantidade e o formato do widget.
+- Abrir um app pelo widget ou pelos atalhos passa por `guarded(ProtectedAction.APPS)`: com o modo
+  bloqueado e essa proteção marcada, pede o PIN (os atalhos da seta também passaram a pedir).
+
 ### Câmeras em tempo real (etapa 13)
 
 - **Sem biblioteca nova**: o vídeo WebRTC é tocado pelo WebView do sistema (Chromium, com

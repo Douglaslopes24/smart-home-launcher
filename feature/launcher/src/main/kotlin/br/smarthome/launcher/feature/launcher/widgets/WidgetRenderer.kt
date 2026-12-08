@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.DpSize
 import br.smarthome.launcher.feature.launcher.camera.CameraWidget
 import br.smarthome.launcher.model.ActionSpec
 import br.smarthome.launcher.model.AlarmSpec
+import br.smarthome.launcher.model.AppsSpec
 import br.smarthome.launcher.model.CameraSpec
 import br.smarthome.launcher.model.ClimateSpec
 import br.smarthome.launcher.model.ClockSpec
@@ -42,6 +43,7 @@ fun WidgetBody(spec: WidgetSpec) {
     when (spec) {
         is ClockSpec -> ClockWidget(spec)
         is StackSpec -> StackWidget(spec)
+        is AppsSpec -> AppsWidget(spec)
         is DateSpec -> DateWidget(spec)
         is ConnectivitySpec -> ConnectivityWidget(spec)
         is TextSpec -> TextWidget(spec)

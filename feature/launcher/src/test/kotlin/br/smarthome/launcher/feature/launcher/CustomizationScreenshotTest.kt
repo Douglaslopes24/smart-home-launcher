@@ -142,6 +142,30 @@ class CustomizationScreenshotTest {
         }
     }
 
+    @Test
+    fun appsEscolhidos() {
+        val apps = listOf(testApp("YouTube", "com.yt"), testApp("Spotify", "com.sp"), testApp("Netflix", "com.nf"), testApp("Câmera", "com.cam"), testApp("Mapas", "com.map"))
+        val chosen = apps.mapIndexed { i, a -> br.smarthome.launcher.model.AppShortcut("a$i", a.packageName, a.component.className, a.label) } +
+            br.smarthome.launcher.model.AppShortcut("x", "com.removido", "com.removido.Main", "Removido")
+        paparazzi.snapshot {
+            // Modo de prévia: os ícones carregam na hora (sem corrotinas em segundo plano).
+            ScreenshotFrame(env = TestEnvironment(apps = apps)) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(0.7f)) {
+                        Tile(br.smarthome.launcher.model.AppsSpec(chosen), WidgetStyle())
+                    }
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Tile(br.smarthome.launcher.model.AppsSpec(chosen.take(4), showLabels = false), WidgetStyle())
+                        Tile(br.smarthome.launcher.model.AppsSpec(chosen.take(1)), WidgetStyle(showBackground = false))
+                        Tile(br.smarthome.launcher.model.AppsSpec(emptyList()), WidgetStyle())
+                    }
+                }
+                }
+            }
+        }
+    }
+
     @Composable
     private fun RowScope.Tile(spec: WidgetSpec, style: WidgetStyle, weight: Float = 1f) {
         WidgetContainer(style, Modifier.weight(weight).fillMaxSize()) { WidgetBody(spec) }

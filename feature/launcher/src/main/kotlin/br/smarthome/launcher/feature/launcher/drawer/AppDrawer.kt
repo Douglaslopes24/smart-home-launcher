@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -231,7 +232,9 @@ private fun AppTile(
 @Composable
 fun AppIcon(entry: AppEntry, size: Dp, loadIcon: (AppEntry, Int) -> Bitmap?, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val image by produceState<ImageBitmap?>(null, entry.key, px) {
+    // Nas prévias (sem corrotinas rodando), carrega na hora.
+    val initial = if (LocalInspectionMode.current) loadIcon(entry, px)?.asImageBitmap() else null
+    val image by produceState(initial, entry.key, px) {
         value = withContext(Dispatchers.IO) { loadIcon(entry, px)?.asImageBitmap() }
     }
     val img = image

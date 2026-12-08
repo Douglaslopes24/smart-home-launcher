@@ -195,6 +195,7 @@ fun HomeScreen(
     var sideOpen by rememberSaveable { mutableStateOf(false) }
     val appSettings by viewModel.settings.collectAsStateWithLifecycle()
     val sideHandle = appSettings?.sideHandle ?: SideHandleSettings()
+    val drawerEnabled = appSettings?.launcher?.appDrawerEnabled == true
     val context = LocalContext.current
     var toast by remember { mutableStateOf<String?>(null) }
 
@@ -267,7 +268,8 @@ fun HomeScreen(
         when (action) {
             HandleAction.SHORTCUTS -> sideOpen = true
             HandleAction.QUICK_PANEL -> quickOpen = true
-            HandleAction.APPS -> guarded(ProtectedAction.APPS) { drawerOpen = true }
+            // Sem a gaveta (padrão), "apps" abre os atalhos, onde ficam os apps escolhidos.
+            HandleAction.APPS -> if (drawerEnabled) guarded(ProtectedAction.APPS) { drawerOpen = true } else sideOpen = true
             HandleAction.CAMERAS -> cameraCenterOpen = true
             HandleAction.NONE -> Unit
         }
@@ -364,6 +366,7 @@ fun HomeScreen(
             openHaSettings = { guarded(ProtectedAction.SETTINGS) { onOpenHomeAssistantSettings() } },
             showControls = { controlsFor = it },
             showCamera = { viewer = listOf(it) to 0 },
+            openApp = { app -> guarded(ProtectedAction.APPS) { viewModel.launch(app, null) } },
         )
     }
     CompositionLocalProvider(LocalWidgetEnvironment provides environment) {
@@ -392,7 +395,7 @@ fun HomeScreen(
                                     onDragStart = { total = 0f },
                                     onDragEnd = {
                                         when {
-                                            total < -swipeThreshold -> guarded(ProtectedAction.APPS) { drawerOpen = true }
+                                            total < -swipeThreshold && drawerEnabled -> guarded(ProtectedAction.APPS) { drawerOpen = true }
                                             total > swipeThreshold && swipeDownOpensPanel -> quickOpen = true
                                         }
                                     },
@@ -442,7 +445,7 @@ fun HomeScreen(
                             PageDots(pages.size, pagerState.currentPage)
                             Spacer(Modifier.height(10.dp))
                         }
-                        if (ui.behavior.showAppDrawerHandle) {
+                        if (drawerEnabled && ui.behavior.showAppDrawerHandle) {
                             Box(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
@@ -606,7 +609,8 @@ override fun switchProfile(id: String) = guarded(ProtectedAction.EDIT) { viewMod
                     val (enter, exit) = remember(sideHandle.side, sideHandle.animation, sideHandle.position) { sidePanelTransitions(sideHandle) }
                     SidePanel(
                         sideHandle, apps, viewModel::loadIcon,
-                        onLaunchApp = { if (viewModel.launch(it, null)) sideOpen = false },
+                        onLaunchApp = { app -> guarded(ProtectedAction.APPS) { if (viewModel.launch(app, null)) sideOpen = false } },
+                        appDrawerEnabled = drawerEnabled,
                         onUpdate = viewModel::updateSideHandle,
                         onClose = { sideOpen = false },
                         sheetModifier = Modifier.animateEnterExit(enter = enter, exit = exit),
@@ -640,7 +644,7 @@ override fun switchProfile(id: String) = guarded(ProtectedAction.EDIT) { viewMod
                         locked = security.locked,
                         hasPin = hasPin,
                         onDismiss = { menuOpen = false },
-                        onApps = { menuOpen = false; guarded(ProtectedAction.APPS) { drawerOpen = true } },
+                        onApps = if (drawerEnabled) ({ menuOpen = false; guarded(ProtectedAction.APPS) { drawerOpen = true } }) else null,
                         onEdit = { menuOpen = false; guarded(ProtectedAction.EDIT) { controlsFor = null; editor.enter() } },
                         onQuickPanel = { menuOpen = false; quickOpen = true },
                         onShortcuts = { menuOpen = false; sideOpen = true },
@@ -744,7 +748,7 @@ private fun HomeMenu(
     locked: Boolean,
     hasPin: Boolean,
     onDismiss: () -> Unit,
-    onApps: () -> Unit,
+    onApps: (() -> Unit)?,
     onEdit: () -> Unit,
     onQuickPanel: () -> Unit,
     onShortcuts: () -> Unit,
@@ -766,7 +770,7 @@ private fun HomeMenu(
             GlassSurface(Modifier.widthIn(max = 360.dp).padding(24.dp), backgroundAlpha = 0.9f) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Tela inicial", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(8.dp))
-                    MenuItem(Icons.Filled.Apps, "Todos os apps", onApps)
+                    if (onApps != null) MenuItem(Icons.Filled.Apps, "Todos os apps", onApps)
                     MenuItem(Icons.Filled.Dashboard, "Editar tela inicial", onEdit)
                     MenuItem(Icons.Filled.Tune, "Painel rápido", onQuickPanel)
                     MenuItem(Icons.Filled.Widgets, "Atalhos", onShortcuts)

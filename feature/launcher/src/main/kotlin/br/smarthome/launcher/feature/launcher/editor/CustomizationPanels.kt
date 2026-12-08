@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.smarthome.launcher.designsystem.ChoiceRow
 import br.smarthome.launcher.designsystem.EntityIcons
 import br.smarthome.launcher.designsystem.IconCatalog
@@ -399,5 +400,68 @@ private fun TextItemField(label: String, key: String, value: String, placeholder
     LabeledTextField(
         label, text, { text = it; onChange(it) }, placeholder = placeholder,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+    )
+}
+
+
+// --- Apps escolhidos -------------------------------------------------------------------------
+
+@Composable
+internal fun AppsOptions(widgetId: String, spec: br.smarthome.launcher.model.AppsSpec, actions: EditorActions) {
+    val env = br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment.current
+    val installed by env.installedApps.collectAsStateWithLifecycle()
+    var picking by rememberSaveable(widgetId) { mutableStateOf(false) }
+    if (picking) {
+        br.smarthome.launcher.feature.launcher.picker.AppPicker(
+            installed, env::appIcon,
+            exclude = { app -> spec.apps.any { br.smarthome.launcher.feature.launcher.widgets.findApp(listOf(app), it) != null } },
+            onPick = { app ->
+                actions.updateSpec(
+                    spec.add(br.smarthome.launcher.model.AppShortcut(DefaultLayouts.newId(), app.packageName, app.component.className, app.label, app.userSerial)),
+                    "apps",
+                )
+                picking = false
+            },
+            onBack = { picking = false },
+        )
+        return
+    }
+    SwitchRow("Nome dos apps", spec.showLabels, { actions.updateSpec(spec.copy(showLabels = it), "labels") })
+    ChoiceRow(
+        "Colunas", listOf(0, 1, 2, 3, 4, 5, 6), spec.columns, { if (it == 0) "Automático" else "$it" },
+        { actions.updateSpec(spec.copy(columns = it), "columns") },
+        subtitle = "Automático usa o maior ícone que couber no tamanho do widget",
+    )
+    PanelSection("Apps")
+    if (spec.apps.isEmpty()) {
+        Text(
+            "Nenhum app ainda. A central não mostra a gaveta com todos os apps: aqui você escolhe só os que quer à mão.",
+            style = MaterialTheme.typography.bodyMedium, color = LauncherTheme.colors.textMuted,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+    }
+    spec.apps.forEachIndexed { index, shortcut ->
+        if (index > 0) RowDivider()
+        val app = br.smarthome.launcher.feature.launcher.widgets.findApp(installed, shortcut)
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (app != null) {
+                br.smarthome.launcher.feature.launcher.drawer.AppIcon(app, 36.dp, env::appIcon)
+            } else {
+                Icon(Icons.Filled.DeleteOutline, null, tint = LauncherTheme.colors.textMuted)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(app?.label ?: shortcut.label, style = MaterialTheme.typography.titleSmall, color = LauncherTheme.colors.text)
+                if (app == null) Text("Não está instalado", style = MaterialTheme.typography.bodySmall, color = LauncherTheme.colors.textMuted)
+            }
+            IconCircleButton(Icons.Filled.ArrowUpward, "Subir", { actions.updateSpec(spec.move(shortcut.id, -1), "apps") }, size = 34.dp, enabled = index > 0)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(2.dp))
+            IconCircleButton(Icons.Filled.ArrowDownward, "Descer", { actions.updateSpec(spec.move(shortcut.id, 1), "apps") }, size = 34.dp, enabled = index < spec.apps.lastIndex)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(2.dp))
+            IconCircleButton(Icons.Filled.DeleteOutline, "Remover", { actions.updateSpec(spec.remove(shortcut.id), "apps") }, size = 34.dp)
+        }
+    }
+    PillButton(
+        "Adicionar app", onClick = { picking = true }, icon = Icons.Filled.Add, style = PillStyle.TONAL,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
     )
 }

@@ -8,6 +8,7 @@ enum class WidgetKind(val label: String, val description: String, val domains: S
     CLOCK("Relógio", "Digital ou analógico, com data, tempo e saudação"),
     STACK("Cartão combinado", "Relógio, data, tempo, saudação, sensores e texto num cartão só"),
     DATE("Data", "Dia da semana, dia e mês"),
+    APPS("Apps", "Atalhos para os apps que você escolher"),
     CONNECTIVITY("Conexão", "Rede do aparelho e conexão com o Home Assistant"),
     TEXT("Texto", "Rótulo livre para organizar a tela"),
     SENSOR("Sensor", "Temperatura, umidade, energia, portas, movimento…", setOf("sensor", "binary_sensor")),
@@ -30,6 +31,7 @@ object WidgetCatalog {
     fun kindOf(spec: WidgetSpec): WidgetKind = when (spec) {
         is ClockSpec -> WidgetKind.CLOCK
         is StackSpec -> WidgetKind.STACK
+        is AppsSpec -> WidgetKind.APPS
         is DateSpec -> WidgetKind.DATE
         is ConnectivitySpec -> WidgetKind.CONNECTIVITY
         is TextSpec -> WidgetKind.TEXT
@@ -52,6 +54,7 @@ object WidgetCatalog {
     fun defaultSpec(kind: WidgetKind, entityId: String = ""): WidgetSpec = when (kind) {
         WidgetKind.CLOCK -> ClockSpec()
         WidgetKind.STACK -> StackSpec()
+        WidgetKind.APPS -> AppsSpec()
         WidgetKind.DATE -> DateSpec()
         WidgetKind.CONNECTIVITY -> ConnectivitySpec()
         WidgetKind.TEXT -> TextSpec()
@@ -81,6 +84,7 @@ object WidgetCatalog {
         return when (kind) {
             WidgetKind.CLOCK -> if (portrait) 0.80f to 0.18f else 0.45f to 0.36f
             WidgetKind.STACK -> if (portrait) 0.88f to 0.24f else 0.42f to 0.42f
+            WidgetKind.APPS -> if (portrait) 0.88f to 0.14f else 0.42f to 0.22f
             WidgetKind.DATE -> if (portrait) 0.80f to 0.07f else 0.45f to 0.12f
             WidgetKind.CONNECTIVITY -> if (portrait) 0.88f to 0.12f else 0.38f to 0.22f
             WidgetKind.TEXT -> if (portrait) 0.60f to 0.06f else 0.32f to 0.10f
@@ -132,7 +136,7 @@ object WidgetCatalog {
         WidgetKind.CLIMATE -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS, WidgetPart.INFO)
         WidgetKind.MEDIA -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.CONTROLS)
         WidgetKind.WEATHER -> listOf(WidgetPart.ICON, WidgetPart.NAME, WidgetPart.STATE, WidgetPart.BAR, WidgetPart.INFO)
-        WidgetKind.CLOCK, WidgetKind.STACK, WidgetKind.DATE, WidgetKind.CONNECTIVITY, WidgetKind.TEXT, WidgetKind.CAMERA -> emptyList()
+        WidgetKind.CLOCK, WidgetKind.STACK, WidgetKind.APPS, WidgetKind.DATE, WidgetKind.CONNECTIVITY, WidgetKind.TEXT, WidgetKind.CAMERA -> emptyList()
     }
 
     /** O ícone pode ser trocado (tipos com ícone de entidade). */

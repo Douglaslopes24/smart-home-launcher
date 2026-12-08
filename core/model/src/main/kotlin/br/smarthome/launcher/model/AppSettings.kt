@@ -58,7 +58,12 @@ data class LauncherBehavior(
     val keepScreenOn: Boolean = false,
     val orientation: OrientationLock = OrientationLock.AUTO,
     val showPageIndicator: Boolean = true,
-    /** Exibe o "puxador" inferior que abre a gaveta de apps. */
+    /**
+     * Gaveta com todos os apps do aparelho. Desligada por padrão: a central mostra só os apps
+     * que o usuário escolheu (widget Apps e atalhos da seta).
+     */
+    val appDrawerEnabled: Boolean = false,
+    /** Exibe o "puxador" inferior que abre a gaveta de apps (com a gaveta ligada). */
     val showAppDrawerHandle: Boolean = true,
     /** Deslizar para baixo na tela inicial abre o painel rápido. */
     val swipeDownQuickPanel: Boolean = true,

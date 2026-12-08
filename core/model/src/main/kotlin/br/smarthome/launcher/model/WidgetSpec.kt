@@ -227,6 +227,50 @@ data class CameraSpec(
     fun withMode(mode: CameraStream) = copy(live = mode != CameraStream.SNAPSHOT, stream = mode)
 }
 
+// --------------------------------------------------------------------- apps escolhidos
+
+/** Atalhos para os apps que o usuário escolheu, numa grade que se ajusta ao tamanho do widget. */
+@Serializable
+@SerialName("apps")
+data class AppsSpec(
+    val apps: List<AppShortcut> = emptyList(),
+    val showLabels: Boolean = true,
+    /** 0 = automático (ícones do maior tamanho que couber). */
+    val columns: Int = 0,
+) : WidgetSpec {
+    /** O mesmo app não entra duas vezes. */
+    fun add(app: AppShortcut) = if (apps.any { it.sameTarget(app) }) this else copy(apps = apps + app)
+
+    fun remove(id: String) = copy(apps = apps.filterNot { it.id == id })
+
+    fun move(id: String, delta: Int): AppsSpec {
+        val from = apps.indexOfFirst { it.id == id }
+        if (from < 0) return this
+        val to = (from + delta).coerceIn(0, apps.lastIndex)
+        if (to == from) return this
+        return copy(apps = apps.toMutableList().apply { add(to, removeAt(from)) })
+    }
+}
+
+/** Grade dos ícones: colunas × linhas com as maiores células possíveis para [count] apps. */
+object AppGrid {
+    fun columns(count: Int, width: Float, height: Float, requested: Int = 0): Int {
+        if (count <= 0) return 1
+        if (requested > 0) return requested.coerceIn(1, count)
+        var best = 1
+        var bestCell = 0f
+        for (cols in 1..count) {
+            val rows = (count + cols - 1) / cols
+            val cell = minOf(width / cols, height / rows)
+            if (cell > bestCell + 0.01f) {
+                bestCell = cell
+                best = cols
+            }
+        }
+        return best
+    }
+}
+
 // --------------------------------------------------------------------- cartão combinado
 
 /** Vários itens num cartão só: relógio, data, tempo, saudação, entidades e texto. */

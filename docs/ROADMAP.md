@@ -177,3 +177,9 @@ na interface — nada de botões sem ação).
       da hora e alinhamento
 - [x] Cartão combinado: relógio, data, saudação, tempo, entidades e texto, vertical ou lado a lado
 - [x] Testes: modelo (JVM) e capturas de tela de cada novidade
+
+## Etapa 15 — Apps escolhidos no lugar da gaveta ✅
+- [x] Gaveta com todos os apps desligada por padrão (religável em Configurações → Launcher)
+- [x] Widget Apps: apps escolhidos e ordenados, grade automática ou fixa, com ou sem nome
+- [x] Abrir app pelo widget ou pelos atalhos respeita o PIN do modo bloqueado
+- [x] Testes: modelo (JVM) e captura de tela

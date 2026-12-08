@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -71,6 +72,7 @@ import br.smarthome.launcher.feature.launcher.widgets.rememberEntity
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.model.Accents
+import br.smarthome.launcher.model.AppsSpec
 import br.smarthome.launcher.model.CameraFit
 import br.smarthome.launcher.model.CameraSpec
 import br.smarthome.launcher.model.CameraStream
@@ -101,6 +103,7 @@ private val TEXT_COLORS = listOf(0xFFFFFFFF, 0xFFE5E7EB, 0xFF9CA3AF, 0xFF111827)
 fun WidgetKind.icon(): ImageVector = when (this) {
     WidgetKind.CLOCK -> Icons.Filled.Schedule
     WidgetKind.STACK -> Icons.Filled.Dashboard
+    WidgetKind.APPS -> Icons.Filled.Apps
     WidgetKind.DATE -> Icons.Filled.CalendarToday
     WidgetKind.CONNECTIVITY -> Icons.Filled.Wifi
     WidgetKind.TEXT -> Icons.Filled.TextFields
@@ -127,6 +130,7 @@ internal fun WidgetConfigContent(widget: Widget, actions: EditorActions) {
             ClockExtraOptions(widget.id, spec, actions)
         }
         is StackSpec -> StackOptions(widget.id, spec, actions)
+        is AppsSpec -> AppsOptions(widget.id, spec, actions)
         is DateSpec -> DateOptions(spec, actions)
         is ConnectivitySpec -> ConnectivityOptions(spec, actions)
         is TextSpec -> TextOptions(widget.id, spec, actions)
