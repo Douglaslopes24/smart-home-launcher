@@ -31,8 +31,9 @@ permissões e as limitações do Android estão em [`docs/ARQUITETURA.md`](docs/
   vidro fosco de verdade sobre o fundo.
 - **Perfis e backup:** vários perfis com troca rápida; backup e restauração num arquivo .zip.
 - **Proteção para telas OLED:** deslocamento de pixels e protetor de tela.
-- **Câmeras:** widgets ao vivo, central com mosaicos, tela cheia com vídeo HLS (ou MJPEG) e
-  abertura automática por alertas.
+- **Câmeras em tempo real:** vídeo WebRTC direto da câmera, sem atraso perceptível, nos widgets,
+  nos mosaicos e na tela cheia (com som opcional); sem suporte, cai sozinho para HLS ou imagens
+  ao vivo (MJPEG). Abertura automática por alertas.
 - **Brilho inteligente:** regras por horário, luz ambiente, lâmpadas e sensores do Home
   Assistant, bateria e economia de energia; modo noturno e tela escura programados.
 - **Modo bloqueado com PIN** para painéis de parede: protege configurações, edição e apps;
@@ -93,6 +94,22 @@ Sem a integração: no Home Assistant, seu perfil → **Segurança** → **Token
 duração** → Criar token. Na central, abra **Conexão manual com token (avançado)**, informe os
 endereços, cole o token, toque em **Testar** e depois em **Salvar e conectar**. Com um token de
 usuário comum, os alertas por evento só chegam com a integração instalada.
+
+## Câmeras em tempo real
+
+O modo **Tempo real** (padrão do widget de câmera) usa WebRTC, o mesmo caminho do painel do
+Home Assistant: o vídeo vem direto da câmera para a central, com atraso de fração de segundo.
+Precisa de Home Assistant 2024.11 ou mais novo, que já traz o go2rtc, com a câmera vinda de uma
+integração que fornece stream (RTSP/ONVIF, Reolink, Tapo, UniFi…), ou de uma integração com
+WebRTC nativo (Nest, por exemplo).
+
+- Enquanto o tempo real conecta, a câmera já mostra imagens ao vivo, sem tela preta. O selo
+  **TEMPO REAL** (verde) indica o vídeo WebRTC; **AO VIVO** (vermelho), as imagens MJPEG.
+- Sem suporte na câmera, ou sem caminho de rede até ela (por exemplo, fora de casa sem servidor
+  TURN), fica nas imagens ao vivo e tenta o tempo real de novo a cada 5 minutos.
+- No mosaico, até 4 câmeras vão em tempo real; com mais, todas usam imagens ao vivo, porque cada
+  vídeo ocupa um decodificador de hardware do tablet.
+- Em cada widget, escolha **Tempo real**, **Imagens ao vivo** ou **Foto periódica** (a mais leve).
 
 ## Modo bloqueado e quiosque
 

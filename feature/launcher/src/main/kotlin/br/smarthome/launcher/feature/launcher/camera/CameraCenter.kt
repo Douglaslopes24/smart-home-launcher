@@ -59,6 +59,7 @@ import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.model.CameraGrid
 import br.smarthome.launcher.model.CameraLayout
 import br.smarthome.launcher.model.CameraSettings
+import br.smarthome.launcher.model.CameraStream
 import br.smarthome.launcher.model.DefaultLayouts
 
 private const val ALL = "todas"
@@ -129,7 +130,12 @@ fun CameraCenter(
                                 row.forEach { id ->
                                     val i = ids.indexOf(id)
                                     Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Abrir em tela cheia") { onOpen(ids, i) }) {
-                                        CameraImage(id, live = true, modifier = Modifier.fillMaxSize(), maxSide = if (columns > 2) 480 else 720)
+                                        // Tempo real até 4 câmeras; acima disso, imagens ao vivo (cada vídeo
+                                        // WebRTC ocupa um decodificador de hardware, e eles são poucos).
+                                        CameraFeed(
+                                            id, if (ids.size <= MAX_REALTIME_TILES) CameraStream.REALTIME else CameraStream.MJPEG,
+                                            modifier = Modifier.fillMaxSize(), maxSide = if (columns > 2) 480 else 720,
+                                        )
                                         Text(
                                             names[id] ?: id, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -217,3 +223,5 @@ private fun LayoutEditor(layout: CameraLayout, cameras: List<EntityState>, onUpd
         }
     }
 }
+
+private const val MAX_REALTIME_TILES = 4

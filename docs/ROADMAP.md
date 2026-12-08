@@ -139,7 +139,7 @@ na interface — nada de botões sem ação).
 - [x] Alertas: câmera ao vivo dentro do alerta; `open: camera.x` abre em tela cheia;
       `open: panel:cameras` abre a central
 - [x] Atalho de câmera no painel lateral; seta pode abrir as câmeras
-- [ ] WebRTC — não incluído: exige uma biblioteca nativa de ~10 MB; HLS e MJPEG cobrem o uso
+- [x] WebRTC — feito na etapa 13, pelo WebView do sistema (sem biblioteca nativa)
       com a latência de alguns segundos (HLS) ou menos de 1 s (MJPEG)
 - [x] Vídeo ao vivo da câmera no alerta (pendência da etapa 7)
 
@@ -162,3 +162,10 @@ na interface — nada de botões sem ação).
       token de uma vez; token manual continua como opção avançada
 - [x] Testes: pareamento completo num Home Assistant real (pytest), cliente com servidor falso
       (JVM) e captura de tela da seção
+
+## Etapa 13 — Câmeras em tempo real ✅
+- [x] Vídeo WebRTC (sinalização do HA 2024.11+ / go2rtc) nos widgets, mosaicos (até 4) e tela cheia
+- [x] Sem dependência nova: WebView do sistema; imagens ao vivo por cima enquanto conecta
+- [x] Queda automática para MJPEG (e nova tentativa a cada 5 min); tela cheia WebRTC → HLS → MJPEG
+- [x] Modo por widget: tempo real, imagens ao vivo ou foto periódica
+- [x] Testes: sinalização e fila de candidatos (JVM) e página do player num Chromium real

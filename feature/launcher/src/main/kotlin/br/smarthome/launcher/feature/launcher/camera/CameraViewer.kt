@@ -50,14 +50,19 @@ import androidx.media3.exoplayer.ExoPlayer
 import br.smarthome.launcher.designsystem.IconCircleButton
 import br.smarthome.launcher.designsystem.PillButton
 import br.smarthome.launcher.designsystem.PillStyle
+import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.model.CameraFit
 
-private enum class StreamMode(val label: String) { HLS("Vídeo (HLS)"), MJPEG("Imagens ao vivo (MJPEG)") }
+private enum class StreamMode(val label: String, val hasSound: Boolean) {
+    REALTIME("Tempo real (WebRTC)", true),
+    HLS("Vídeo (HLS)", true),
+    MJPEG("Imagens ao vivo (MJPEG)", false),
+}
 
 /**
- * Câmera em tela cheia. Tenta o vídeo HLS do Home Assistant (quando a câmera tem stream) e,
- * se não houver ou falhar, mostra o MJPEG ao vivo. Setas trocam de câmera quando aberta de um
- * mosaico.
+ * Câmera em tela cheia. Ordem de preferência: tempo real (WebRTC, sem atraso), vídeo HLS do
+ * Home Assistant e, por fim, MJPEG ao vivo — cada um cai para o seguinte se não houver ou
+ * falhar. Setas trocam de câmera quando aberta de um mosaico.
  */
 @Composable
 fun CameraViewer(
@@ -71,19 +76,32 @@ fun CameraViewer(
     val entityId = cameras.getOrNull(index) ?: return
     var mode by remember(entityId) { mutableStateOf<StreamMode?>(null) }
     var url by remember(entityId) { mutableStateOf<String?>(null) }
+    var available by remember(entityId) { mutableStateOf(listOf(StreamMode.MJPEG)) }
     var note by remember(entityId) { mutableStateOf<String?>(null) }
     var muted by remember { mutableStateOf(true) }
+    var realtimePlaying by remember(entityId) { mutableStateOf(false) }
     val inspection = LocalInspectionMode.current
+    val webRtc = LocalWidgetEnvironment.current.cameraWebRtc
 
     LaunchedEffect(entityId) {
         if (inspection) {
             mode = StreamMode.MJPEG
             return@LaunchedEffect
         }
+        val realtime = webRtc != null && webRtc.supportsWebRtc(entityId)
         val hls = hlsUrl(entityId)
         url = hls
-        mode = if (hls != null) StreamMode.HLS else StreamMode.MJPEG
-        if (hls == null) note = "Esta câmera não oferece vídeo HLS: mostrando imagens ao vivo."
+        available = listOfNotNull(StreamMode.REALTIME.takeIf { realtime }, StreamMode.HLS.takeIf { hls != null }, StreamMode.MJPEG)
+        mode = available.first()
+        if (!realtime) note = if (hls != null) "Esta câmera não oferece tempo real (WebRTC): mostrando vídeo HLS." else "Esta câmera não oferece vídeo: mostrando imagens ao vivo."
+    }
+
+    /** O modo atual falhou: segue para o próximo da lista. */
+    fun fallFrom(failed: StreamMode, why: String) {
+        val next = available.dropWhile { it != failed }.drop(1).firstOrNull() ?: StreamMode.MJPEG
+        available = available - failed
+        mode = next
+        note = "$why: mostrando ${next.label.lowercase()}."
     }
 
     Box(
@@ -91,8 +109,19 @@ fun CameraViewer(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
     ) {
         when (mode) {
+            StreamMode.REALTIME -> webRtc?.let {
+                Box(Modifier.fillMaxSize()) {
+                    WebRtcVideo(
+                        entityId, it, Modifier.fillMaxSize(), CameraFit.FIT, muted,
+                        onPlaying = { playing -> realtimePlaying = playing },
+                        onFallback = { f -> realtimePlaying = false; fallFrom(StreamMode.REALTIME, f.reason) },
+                    )
+                    // Imagens ao vivo por cima enquanto o tempo real conecta (sem tela preta).
+                    if (!realtimePlaying) CameraImage(entityId, live = true, modifier = Modifier.fillMaxSize(), fit = CameraFit.FIT)
+                }
+            }
             StreamMode.HLS -> url?.let {
-                HlsVideo(it, muted, onFailed = { mode = StreamMode.MJPEG; note = "O vídeo HLS falhou: mostrando imagens ao vivo." }, modifier = Modifier.fillMaxSize())
+                HlsVideo(it, muted, onFailed = { fallFrom(StreamMode.HLS, "O vídeo HLS falhou") }, modifier = Modifier.fillMaxSize())
             }
             StreamMode.MJPEG -> CameraImage(entityId, live = true, modifier = Modifier.fillMaxSize(), fit = CameraFit.FIT)
             null -> Unit
@@ -107,7 +136,7 @@ fun CameraViewer(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                if (mode == StreamMode.HLS) {
+                if (mode?.hasSound == true) {
                     IconCircleButton(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (muted) "Ligar som" else "Tirar som", { muted = !muted }, size = 44.dp)
                     Spacer(Modifier.width(8.dp))
                 }
@@ -124,10 +153,11 @@ fun CameraViewer(
                     IconCircleButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próxima câmera", { index = (index + 1) % cameras.size }, size = 48.dp)
                 }
                 Spacer(Modifier.weight(1f))
-                if (url != null) {
+                if (available.size > 1) {
+                    val next = available[(available.indexOf(mode) + 1) % available.size]
                     PillButton(
-                        if (mode == StreamMode.HLS) "Imagens ao vivo" else "Vídeo",
-                        onClick = { note = null; mode = if (mode == StreamMode.HLS) StreamMode.MJPEG else StreamMode.HLS },
+                        "Trocar para ${next.label.substringBefore(" (")}",
+                        onClick = { note = null; realtimePlaying = false; mode = next },
                         style = PillStyle.TONAL,
                     )
                 }

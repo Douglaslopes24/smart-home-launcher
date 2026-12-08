@@ -199,6 +199,34 @@ class HaConnection(
         }
     }
 
+    /**
+     * Assinatura de uma vez só, que **não** é refeita ao reconectar (ex.: uma sessão WebRTC,
+     * cuja oferta não vale de novo). Os eventos chegam em [onEvent] até [HaSubscription.close]
+     * ou até a conexão cair. Falha (exceção) se o HA recusar o comando.
+     */
+    suspend fun subscribeOnce(payload: JsonObject, onEvent: (JsonObject) -> Unit): HaSubscription {
+        val s = session ?: throw HaException.NotConnected()
+        var id: Int? = null
+        s.command(payload, handler = { event ->
+            try {
+                onEvent(event)
+            } catch (_: Exception) {
+                // Um consumidor com defeito não pode derrubar a conexão.
+            }
+        }, timeoutMs = DEFAULT_TIMEOUT_MS, onId = { id = it })
+        return HaSubscription {
+            val subId = id ?: return@HaSubscription
+            s.handlers.remove(subId)
+            if (session === s) {
+                s.scope.launch {
+                    runCatching {
+                        s.command(buildJsonObject { put("type", "unsubscribe_events"); put("subscription", subId) }, null, DEFAULT_TIMEOUT_MS)
+                    }
+                }
+            }
+        }
+    }
+
     fun events(eventType: String): Flow<JsonObject> =
         subscription(buildJsonObject { put("type", "subscribe_events"); put("event_type", eventType) })
 

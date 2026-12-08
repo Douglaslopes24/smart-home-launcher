@@ -52,7 +52,7 @@ class AppContainer(context: Context) {
 
     val security = SecurityRepository(secretStore, settingsRepository, appScope)
     val brightness = BrightnessEngine(appContext, appScope, settingsRepository, homeAssistant, deviceStatus)
-    val cameras = CameraRepository(homeAssistant)
+    val cameras = CameraRepository(homeAssistant, appScope)
     val backups = BackupRepository(
         appContext, layoutRepository, settingsRepository, wallpapers,
         appVersion = appVersion,

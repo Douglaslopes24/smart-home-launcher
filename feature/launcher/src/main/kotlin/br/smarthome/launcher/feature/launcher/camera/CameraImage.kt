@@ -35,6 +35,7 @@ import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.designsystem.LauncherTheme
 import br.smarthome.launcher.feature.launcher.widgets.LocalWidgetEnvironment
 import br.smarthome.launcher.model.CameraFit
+import br.smarthome.launcher.model.CameraStream
 import kotlinx.coroutines.delay
 
 /**
@@ -92,14 +93,69 @@ fun CameraImage(
             )
         }
         if (showStatus && live && flowing && problem == null) {
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(7.dp).background(c.danger, CircleShape))
-                Spacer(Modifier.width(5.dp))
-                Text("AO VIVO", style = MaterialTheme.typography.labelSmall, color = Color.White)
-            }
+            LiveBadge("AO VIVO", Modifier.align(Alignment.TopEnd))
         }
     }
 }
+
+/** Selo no canto da câmera: "TEMPO REAL" (WebRTC) ou "AO VIVO" (MJPEG). */
+@Composable
+fun LiveBadge(label: String, modifier: Modifier = Modifier, realtime: Boolean = false) {
+    val c = LauncherTheme.colors
+    Row(
+        modifier.padding(8.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).background(if (realtime) c.success else c.danger, CircleShape))
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White)
+    }
+}
+
+/**
+ * Câmera no modo escolhido: tempo real (WebRTC) quando a câmera tem e a rede permite — com
+ * imagens ao vivo (MJPEG) na tela enquanto ele conecta; se não der, fica no MJPEG e tenta o
+ * tempo real de novo a cada 5 minutos —, MJPEG direto, ou foto periódica.
+ */
+@Composable
+fun CameraFeed(
+    entityId: String,
+    mode: CameraStream,
+    modifier: Modifier = Modifier,
+    refreshSeconds: Int = 10,
+    fit: CameraFit = CameraFit.CROP,
+    maxSide: Int = 1280,
+    showStatus: Boolean = true,
+    muted: Boolean = true,
+) {
+    val env = LocalWidgetEnvironment.current
+    val webRtc = env.cameraWebRtc
+    val inspection = LocalInspectionMode.current
+    var fallback by remember(entityId, mode) { mutableStateOf<WebRtcFallback?>(null) }
+    var realtime by remember(entityId, mode) { mutableStateOf(false) }
+    LaunchedEffect(fallback) {
+        if (fallback != null) {
+            delay(WEBRTC_RETRY_MS)
+            fallback = null
+        }
+    }
+    if (mode == CameraStream.REALTIME && webRtc != null && fallback == null && !inspection) {
+        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            WebRtcVideo(
+                entityId, webRtc, Modifier.fillMaxSize(), fit, muted,
+                onPlaying = { realtime = it },
+                onFallback = { realtime = false; fallback = it },
+            )
+            if (!realtime) {
+                // Sem tela preta: imagens ao vivo por cima enquanto o tempo real conecta.
+                CameraImage(entityId, live = true, Modifier.fillMaxSize(), refreshSeconds, fit, maxSide, showStatus)
+            } else if (showStatus) {
+                LiveBadge("TEMPO REAL", Modifier.align(Alignment.TopEnd), realtime = true)
+            }
+        }
+    } else {
+        CameraImage(entityId, live = mode != CameraStream.SNAPSHOT, modifier, refreshSeconds, fit, maxSide, showStatus)
+    }
+}
+
+private const val WEBRTC_RETRY_MS = 5 * 60_000L

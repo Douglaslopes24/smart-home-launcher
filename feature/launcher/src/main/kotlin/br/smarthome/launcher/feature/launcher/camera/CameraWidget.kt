@@ -28,7 +28,7 @@ fun CameraWidget(spec: CameraSpec) = EntityGate(spec) { entity ->
     val env = LocalWidgetEnvironment.current
     WidgetTap(onTap = { env.openCamera(entity.entityId) })
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(LauncherTheme.colors.cornerRadius))) {
-        CameraImage(entity.entityId, spec.live, Modifier.fillMaxSize(), spec.refreshSeconds, spec.fit, maxSide = 960)
+        CameraFeed(entity.entityId, spec.mode, Modifier.fillMaxSize(), spec.refreshSeconds, spec.fit, maxSide = 960)
         if (spec.showName) {
             Text(
                 spec.title ?: entity.friendlyName,

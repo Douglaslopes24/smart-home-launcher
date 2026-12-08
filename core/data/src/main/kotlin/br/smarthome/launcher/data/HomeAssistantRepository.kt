@@ -185,6 +185,10 @@ class HomeAssistantRepository(
 
     fun subscribe(payload: JsonObject, onEvent: (JsonObject) -> Unit): HaSubscription = connection.subscribe(payload, onEvent)
 
+    /** Assinatura que não é refeita ao reconectar (sessões WebRTC). */
+    suspend fun subscribeOnce(payload: JsonObject, onEvent: (JsonObject) -> Unit): HaSubscription =
+        connection.subscribeOnce(payload, onEvent)
+
     fun events(eventType: String): Flow<JsonObject> = connection.events(eventType)
 
     /**

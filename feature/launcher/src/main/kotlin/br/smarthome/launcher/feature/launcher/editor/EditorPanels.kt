@@ -72,6 +72,7 @@ import br.smarthome.launcher.ha.HaConnectionState
 import br.smarthome.launcher.model.Accents
 import br.smarthome.launcher.model.CameraFit
 import br.smarthome.launcher.model.CameraSpec
+import br.smarthome.launcher.model.CameraStream
 import br.smarthome.launcher.model.ClockSpec
 import br.smarthome.launcher.model.ClockStyle
 import br.smarthome.launcher.model.ConnectivitySpec
@@ -225,8 +226,12 @@ private fun EntityOptions(widgetId: String, spec: EntityWidgetSpec, actions: Edi
             }
         }
         is CameraSpec -> {
-            SwitchRow("Ao vivo", spec.live, { actions.updateSpec(spec.copy(live = it), "live") }, subtitle = "Desligado, mostra uma imagem atualizada de tempos em tempos (mais leve)")
-            if (!spec.live) {
+            ChoiceRow("Imagem", CameraStream.entries, spec.mode, { it.label }, { actions.updateSpec(spec.withMode(it), "stream") })
+            Text(
+                spec.mode.description, style = MaterialTheme.typography.bodySmall, color = LauncherTheme.colors.textMuted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            if (spec.mode == CameraStream.SNAPSHOT) {
                 ChoiceRow("Atualizar a cada", listOf(5, 10, 30, 60), spec.refreshSeconds, { "$it s" }, { actions.updateSpec(spec.copy(refreshSeconds = it), "refresh") })
             }
             ChoiceRow("Enquadramento", CameraFit.entries, spec.fit, { it.label }, { actions.updateSpec(spec.copy(fit = it), "fit") })

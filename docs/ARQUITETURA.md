@@ -260,8 +260,30 @@ Regras de dependência:
 - **HLS** (`camera/stream` pelo WebSocket): o HA devolve um endereço com token próprio; o
   ExoPlayer toca numa `SurfaceView` (sem a biblioteca de interface do media3), mudo por padrão,
   pausado fora da tela. Falhou ou não há stream → MJPEG, avisando na tela.
-- **WebRTC** ficou de fora de propósito: a biblioteca nativa custaria ~10 MB no APK.
+- **WebRTC** (etapa 13): ver abaixo.
 - Imagens e vídeo só correm com a central na tela (`repeatOnLifecycle(STARTED)`).
+
+### Câmeras em tempo real (etapa 13)
+
+- **Sem biblioteca nova**: o vídeo WebRTC é tocado pelo WebView do sistema (Chromium, com
+  decodificação por hardware) numa página própria (`assets/webrtc_camera.html`), carregada com
+  origem HTTPS fictícia e sem nenhuma navegação ou recurso externo. A ponte JavaScript ↔ Kotlin
+  só enfileira eventos; cada sessão tem um número, e eventos de sessões antigas são descartados.
+- **Sinalização pelo WebSocket já autenticado** (`HaWebRtc`, JVM e testado):
+  `camera/capabilities` (a câmera anuncia `web_rtc`) → `camera/webrtc/get_client_config`
+  (servidores ICE) → `camera/webrtc/offer`, assinatura **de uma vez só**
+  (`HaConnection.subscribeOnce`: não é refeita ao reconectar, porque a oferta antiga não vale de
+  novo) que devolve sessão, resposta e candidatos → candidatos locais em `camera/webrtc/candidate`
+  (`WebRtcCall` guarda os que chegam antes da sessão) → `unsubscribe_events` encerra.
+- **Sem tela preta e sem travar**: o MJPEG fica por cima até o primeiro quadro WebRTC. Sem
+  imagem em 12 s, ou a conexão "failed"/"closed" (ou "disconnected" por mais de 6 s), a sessão
+  recomeça; duas falhas sem nunca tocar → MJPEG, com nova tentativa a cada 5 min. Tela cheia:
+  WebRTC → HLS → MJPEG, com troca manual entre os disponíveis e som opcional.
+- O WebView nunca fica com o toque (o toque abre a tela cheia, como antes) e é destruído ao sair
+  da tela; fora dela (`repeatOnLifecycle(STARTED)`) a sessão é encerrada.
+- **Testes**: sinalização contra o servidor falso (JVM); fila de candidatos (JVM); e a página do
+  player num Chromium de verdade (`tools/webrtc_page_test.js`, com Playwright), com um segundo
+  RTCPeerConnection fazendo o papel da câmera: o vídeo precisa chegar e tocar.
 
 ### Perfis, backup e OLED (etapa 11)
 
@@ -355,3 +377,8 @@ e o nome da rede Wi-Fi (que exigiria localização) não é exibido.
 - **Descoberta na rede:** depende de multicast (mDNS). Rede de convidados, VLANs e alguns
   roteadores bloqueiam; aí o endereço é digitado.
 - **Certificados autoassinados:** não aceitos nesta versão; use HTTP na rede local ou HTTPS válido.
+- **WebRTC fora de casa:** o vídeo vai direto da câmera para a central; fora da rede local isso
+  depende de um servidor TURN/STUN configurado no Home Assistant. Sem caminho, a câmera fica nas
+  imagens ao vivo (MJPEG), que passam pelo próprio HA.
+- **WebView desatualizado:** o tempo real usa o WebView do sistema; aparelhos sem atualizações do
+  "Android System WebView" podem não ter WebRTC — aí também cai para MJPEG.

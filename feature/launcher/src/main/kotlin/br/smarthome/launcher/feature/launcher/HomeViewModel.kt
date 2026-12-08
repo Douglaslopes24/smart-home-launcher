@@ -12,6 +12,7 @@ import br.smarthome.launcher.data.BatteryStatus
 import br.smarthome.launcher.data.BrightnessEngine
 import br.smarthome.launcher.data.CameraFrame
 import br.smarthome.launcher.data.CameraRepository
+import br.smarthome.launcher.data.CameraWebRtc
 import br.smarthome.launcher.data.DeviceInfo
 import br.smarthome.launcher.data.DeviceStatusMonitor
 import br.smarthome.launcher.data.HomeAssistantRepository
@@ -198,6 +199,9 @@ class HomeViewModel(
     suspend fun cameraSnapshot(entityId: String): ImageBitmap? = cameras.snapshot(entityId)?.asImageBitmap()
 
     suspend fun cameraHls(entityId: String): String? = cameras.hlsUrl(entityId)
+
+    /** Negociação WebRTC (tempo real) das câmeras. */
+    val cameraWebRtc: CameraWebRtc get() = cameras
 
     /** Câmeras conhecidas do HA, em ordem alfabética do nome. */
     val cameraEntities: StateFlow<List<EntityState>> = homeAssistant.entities

@@ -3,9 +3,13 @@ package br.smarthome.launcher.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import br.smarthome.launcher.ha.HaConnectionState
+import br.smarthome.launcher.ha.HaSubscription
+import br.smarthome.launcher.ha.HaWebRtc
 import br.smarthome.launcher.ha.MjpegReader
+import br.smarthome.launcher.ha.WebRtcSignal
 import br.smarthome.launcher.ha.string
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -15,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -29,15 +34,104 @@ sealed interface CameraFrame {
     data class Problem(val message: String) : CameraFrame
 }
 
+/** Câmera em tempo real (WebRTC): o que a tela precisa para negociar com o Home Assistant. */
+interface CameraWebRtc {
+    /** A câmera anuncia WebRTC (HA 2024.11+ com go2rtc, ou integração com WebRTC nativo). */
+    suspend fun supportsWebRtc(entityId: String): Boolean
+
+    /** Configuração para o `RTCPeerConnection` (servidores ICE) e canal de dados exigido, se houver. */
+    suspend fun webRtcClientConfig(entityId: String): WebRtcClientConfig
+
+    /** Envia a oferta SDP; sessão, resposta e candidatos do HA chegam em [onSignal]. */
+    suspend fun openWebRtc(entityId: String, offerSdp: String, onSignal: (WebRtcSignal) -> Unit): WebRtcCall
+}
+
+data class WebRtcClientConfig(val configuration: JsonObject, val dataChannel: String?)
+
+/**
+ * Uma sessão WebRTC aberta. Candidatos locais gerados antes de o HA informar a sessão ficam
+ * na fila e seguem assim que ela chega.
+ */
+class WebRtcCall internal constructor(
+    private val entityId: String,
+    private val scope: CoroutineScope,
+    private val send: suspend (JsonObject) -> Unit,
+) {
+    private val lock = Any()
+    private var sessionId: String? = null
+    private val pending = mutableListOf<JsonObject>()
+    internal var subscription: HaSubscription? = null
+
+    @Volatile
+    var closed = false
+        private set
+
+    internal fun onSession(id: String) {
+        val queued = synchronized(lock) {
+            sessionId = id
+            pending.toList().also { pending.clear() }
+        }
+        queued.forEach(::deliver)
+    }
+
+    fun sendCandidate(candidate: JsonObject) {
+        if (closed) return
+        synchronized(lock) {
+            if (sessionId == null) {
+                pending += candidate
+                return
+            }
+        }
+        deliver(candidate)
+    }
+
+    private fun deliver(candidate: JsonObject) {
+        val id = sessionId ?: return
+        val payload = HaWebRtc.candidateRequest(entityId, id, candidate) ?: return
+        scope.launch { runCatching { send(payload) } }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        subscription?.close()
+    }
+}
+
 /**
  * Câmeras do Home Assistant.
  *
+ * - **Tempo real (WebRTC)**: vídeo direto da câmera, atraso de fração de segundo, quando a
+ *   câmera anuncia suporte (go2rtc embutido no HA 2024.11+ ou integrações com WebRTC nativo).
  * - Ao vivo em MJPEG pelo proxy do HA (`/api/camera_proxy_stream`): funciona com qualquer
  *   câmera — as que não têm MJPEG próprio viram imagens seguidas, geradas pelo HA.
  * - HLS (`camera/stream`), para tela cheia, quando a câmera tem stream.
  * O token vai só para o próprio servidor do HA.
  */
-class CameraRepository(private val homeAssistant: HomeAssistantRepository) {
+class CameraRepository(
+    private val homeAssistant: HomeAssistantRepository,
+    private val scope: CoroutineScope,
+) : CameraWebRtc {
+
+    override suspend fun supportsWebRtc(entityId: String): Boolean =
+        runCatching { HaWebRtc.supportsWebRtc(homeAssistant.request(HaWebRtc.capabilitiesRequest(entityId))) }.getOrDefault(false)
+
+    override suspend fun webRtcClientConfig(entityId: String): WebRtcClientConfig {
+        val config = runCatching { homeAssistant.request(HaWebRtc.clientConfigRequest(entityId)) }.getOrNull()
+        return WebRtcClientConfig(HaWebRtc.peerConfiguration(config), HaWebRtc.dataChannel(config))
+    }
+
+    override suspend fun openWebRtc(entityId: String, offerSdp: String, onSignal: (WebRtcSignal) -> Unit): WebRtcCall {
+        val call = WebRtcCall(entityId, scope) { homeAssistant.request(it) }
+        call.subscription = homeAssistant.subscribeOnce(HaWebRtc.offerRequest(entityId, offerSdp)) { event ->
+            val signal = HaWebRtc.parse(event) ?: return@subscribeOnce
+            if (signal is WebRtcSignal.Session) call.onSession(signal.sessionId)
+            if (!call.closed) onSignal(signal)
+        }
+        // Fechada enquanto a oferta seguia: encerra a sessão que acabou de abrir.
+        if (call.closed) call.subscription?.close()
+        return call
+    }
 
     // Sem tempo limite de leitura curto: um fluxo MJPEG fica aberto enquanto alguém olha.
     private val streamClient = homeAssistant.httpClient.newBuilder()

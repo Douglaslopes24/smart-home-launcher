@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+video{width:100%;height:100%;object-fit:cover;background:#000}</style></head>
+<body><video id="v" autoplay playsinline muted></video>
+<script>
+var pc = null, gen = 0, pending = [], wantMuted = true;
+var v = document.getElementById('v');
+v.addEventListener('playing', function () { Bridge.playing(gen); });
+function start(g, conf, dataChannel) {
+  stop(); gen = g; pending = [];
+  try { pc = new RTCPeerConnection(conf || {}); } catch (e) { Bridge.error(g, 'WebRTC indisponível: ' + e); return; }
+  var p = pc;
+  p.addTransceiver('video', { direction: 'recvonly' });
+  p.addTransceiver('audio', { direction: 'recvonly' });
+  if (dataChannel) p.createDataChannel(dataChannel);
+  p.ontrack = function (e) {
+    var stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+    if (v.srcObject !== stream) { v.srcObject = stream; v.muted = wantMuted; v.play().catch(function () {}); }
+  };
+  p.onicecandidate = function (e) { if (e.candidate && p === pc) Bridge.candidate(g, JSON.stringify(e.candidate.toJSON())); };
+  p.onconnectionstatechange = function () { if (p === pc) Bridge.state(g, p.connectionState); };
+  p.createOffer()
+    .then(function (o) { return p.setLocalDescription(o); })
+    .then(function () { if (p === pc) Bridge.offer(g, p.localDescription.sdp); })
+    .catch(function (e) { Bridge.error(g, 'Oferta WebRTC falhou: ' + e); });
+}
+function answer(sdp) {
+  if (!pc) return;
+  var p = pc;
+  p.setRemoteDescription({ type: 'answer', sdp: sdp })
+    .then(function () { pending.forEach(function (c) { p.addIceCandidate(c).catch(function () {}); }); pending = []; })
+    .catch(function (e) { Bridge.error(gen, 'Resposta da câmera inválida: ' + e); });
+}
+function candidate(c) {
+  if (!pc) return;
+  if (!pc.remoteDescription) { pending.push(c); return; }
+  pc.addIceCandidate(c).catch(function () {});
+}
+function mute(m) { wantMuted = m; v.muted = m; if (!m) v.play().catch(function () {}); }
+function fit(f) { v.style.objectFit = f; }
+function stop() { if (pc) { try { pc.close(); } catch (e) {} pc = null; } v.srcObject = null; }
+</script></body></html>

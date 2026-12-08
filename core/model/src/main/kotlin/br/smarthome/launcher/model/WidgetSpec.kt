@@ -182,17 +182,30 @@ data class AlarmSpec(
 
 enum class CameraFit(val label: String) { CROP("Preencher"), FIT("Mostrar inteira") }
 
-/** Câmera do HA: ao vivo (MJPEG pelo proxy do HA) ou imagem atualizada a cada [refreshSeconds]. */
+/** Como a imagem da câmera chega. */
+enum class CameraStream(val label: String, val description: String) {
+    REALTIME("Tempo real", "Vídeo WebRTC direto da câmera, sem atraso. Sem suporte, usa imagens ao vivo."),
+    MJPEG("Imagens ao vivo", "MJPEG pelo Home Assistant: funciona com qualquer câmera, com leve atraso."),
+    SNAPSHOT("Foto periódica", "Uma imagem a cada poucos segundos: o mais leve."),
+}
+
+/** Câmera do HA: tempo real (WebRTC), imagens ao vivo (MJPEG) ou foto a cada [refreshSeconds]. */
 @Serializable
 @SerialName("camera")
 data class CameraSpec(
     override val entityId: String,
     override val title: String? = null,
+    /** Legado (layouts antigos): false = foto periódica. O modo atual está em [mode]. */
     val live: Boolean = true,
     val refreshSeconds: Int = 10,
     val fit: CameraFit = CameraFit.CROP,
     val showName: Boolean = true,
+    val stream: CameraStream = CameraStream.REALTIME,
 ) : EntityWidgetSpec {
     override fun withEntity(entityId: String) = copy(entityId = entityId)
     override fun withTitle(title: String?) = copy(title = title)
+
+    val mode: CameraStream get() = if (!live) CameraStream.SNAPSHOT else stream
+
+    fun withMode(mode: CameraStream) = copy(live = mode != CameraStream.SNAPSHOT, stream = mode)
 }

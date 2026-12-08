@@ -133,6 +133,27 @@ class FakeHomeAssistant(
                     )).toString(),
                 )
                 "get_config" -> webSocket.send(result(id!!, buildJsonObject { put("location_name", "Casa de Teste"); put("version", "2026.12.0") }).toString())
+                "camera/capabilities" -> webSocket.send(
+                    result(id!!, Json.parseToJsonElement(
+                        if (msg.string("entity_id") == "camera.webrtc") """{"frontend_stream_types":["hls","web_rtc"]}"""
+                        else """{"frontend_stream_types":["hls"]}""",
+                    )).toString(),
+                )
+                "camera/webrtc/get_client_config" -> webSocket.send(
+                    result(id!!, Json.parseToJsonElement("""{"configuration":{"iceServers":[{"urls":["stun:stun.l.google.com:19302"]}]}}""")).toString(),
+                )
+                "camera/webrtc/offer" -> {
+                    // Como o HA: resultado, depois sessão, resposta e um candidato como eventos.
+                    webSocket.send(result(id!!).toString())
+                    webSocket.send(eventMessage(id, buildJsonObject { put("type", "session"); put("session_id", "s1") }).toString())
+                    webSocket.send(eventMessage(id, buildJsonObject { put("type", "answer"); put("answer", "v=0 resposta") }).toString())
+                    webSocket.send(
+                        eventMessage(id, buildJsonObject {
+                            put("type", "candidate")
+                            putJsonObject("candidate") { put("candidate", "candidate:1 1 udp 1 192.168.0.20 8555 typ host"); put("sdpMid", "0"); put("sdpMLineIndex", 0) }
+                        }).toString(),
+                    )
+                }
                 "smart_home_launcher/registry" -> if (hasIntegration) {
                     webSocket.send(
                         result(id!!, Json.parseToJsonElement(

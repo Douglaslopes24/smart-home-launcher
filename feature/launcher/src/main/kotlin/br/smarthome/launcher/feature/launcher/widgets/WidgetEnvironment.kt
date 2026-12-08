@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import br.smarthome.launcher.data.CameraFrame
+import br.smarthome.launcher.data.CameraWebRtc
 import br.smarthome.launcher.data.NetworkStatus
 import br.smarthome.launcher.ha.EntityState
 import br.smarthome.launcher.ha.Forecast
@@ -45,6 +46,9 @@ interface WidgetEnvironment {
 
     /** Câmera ao vivo (MJPEG pelo HA), enquanto observada. */
     fun cameraFrames(entityId: String, maxSide: Int): Flow<CameraFrame>
+
+    /** Câmera em tempo real (WebRTC); null onde não há conexão de verdade (prévias, testes). */
+    val cameraWebRtc: CameraWebRtc? get() = null
 
     /** Imagem atual de uma câmera. */
     suspend fun cameraSnapshot(entityId: String): ImageBitmap?
